@@ -5,6 +5,7 @@ import { Gastronomy } from "./components/Gastronomy";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { Location } from "./components/Location";
+import { Marquee } from "./components/Marquee";
 import { Reviews } from "./components/Reviews";
 import { Story } from "./components/Story";
 
@@ -25,6 +26,7 @@ export default function App() {
       <Header />
       <main id="conteudo" tabIndex={-1} className="outline-none">
         <Hero />
+        <Marquee />
         <Story />
         <Gastronomy />
         <Gallery />

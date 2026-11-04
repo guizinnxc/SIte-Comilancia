@@ -1,0 +1,79 @@
+import { useRef } from "react";
+import { motion, useAnimationFrame, useMotionValue, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
+import { restaurant } from "../content/site";
+import { useMotionLevel } from "../lib/useMotionLevel";
+
+const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${restaurant.foundedYear}`, "Miguel Pereira"];
+
+// Um ciclo é o deslocamento de metade do trilho (-50%): 40 s no ritmo normal.
+const PORCENTAGEM_POR_SEGUNDO = 50 / 40;
+
+/* Um bloco da frase. Cada termo carrega o próprio separador, então dois blocos iguais têm exatamente a mesma largura. */
+function Frase() {
+  return (
+    <>
+      {TERMOS.map((termo) => (
+        <span key={termo} className="flex shrink-0 items-center">
+          {termo}
+          <span aria-hidden="true" className="px-6 text-gold md:px-10">
+            ✦
+          </span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/*
+ * Letreiro entre o Hero e a História. Anda sozinho e acelera (ou inverte) com a velocidade da rolagem.
+ * Com movimento reduzido nunca anda parado: o deslocamento só acompanha a rolagem, com metade da amplitude.
+ * O trilho tem dois grupos iguais, e o primeiro desliza até onde o segundo começa; aí volta ao zero sem emenda.
+ */
+export function Marquee() {
+  const { level, amplitude } = useMotionLevel();
+  const reduced = level === "reduced";
+  const faixa = useRef<HTMLElement>(null);
+
+  // Modo completo: posição própria do trilho, em % da largura dele, sempre entre -50 e 0.
+  const posicao = useMotionValue(0);
+  const direcao = useRef(-1);
+  const { scrollY } = useScroll();
+  const velocidade = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
+  useAnimationFrame((_, delta) => {
+    if (reduced) return;
+    const atual = velocidade.get();
+    if (atual > 20) direcao.current = -1;
+    else if (atual < -20) direcao.current = 1;
+    // Em repouso anda no ritmo base; a 1000 px/s de rolagem chega a 5x.
+    const impulso = 1 + Math.min(Math.abs(atual) / 250, 4);
+    const proximo = posicao.get() + direcao.current * PORCENTAGEM_POR_SEGUNDO * impulso * (delta / 1000);
+    posicao.set(((((proximo + 50) % 50) + 50) % 50) - 50);
+  });
+  const xAutomatico = useTransform(posicao, (valor) => `${valor}%`);
+
+  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa.
+  const { scrollYProgress } = useScroll({ target: faixa, offset: ["start end", "end start"] });
+  const xRolagem = useTransform(scrollYProgress, [0, 1], ["0%", `${-50 * amplitude}%`]);
+
+  return (
+    <section
+      ref={faixa}
+      aria-hidden="true"
+      data-testid="marquee"
+      className="overflow-hidden border-y border-gold/20 bg-ink py-6 text-cream md:py-8"
+    >
+      <motion.div
+        data-testid="marquee-track"
+        style={{ x: reduced ? xRolagem : xAutomatico }}
+        className="flex w-max whitespace-nowrap font-serif text-5xl font-medium italic leading-none will-change-transform md:text-7xl"
+      >
+        {[0, 1].map((grupo) => (
+          <div key={grupo} className="flex shrink-0">
+            <Frase />
+            <Frase />
+          </div>
+        ))}
+      </motion.div>
+    </section>
+  );
+}
