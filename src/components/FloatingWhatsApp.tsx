@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { restaurant } from "../content/site";
 import { EASE } from "../lib/motion";
-import { useAfterHero } from "../lib/useAfterHero";
+import { useAfterHero, useSectionVisible } from "../lib/useAfterHero";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { WhatsAppIcon } from "./Icons";
 
 /*
  * Botão redondo de WhatsApp no desktop, depois do Hero. O rótulo "Fale conosco" abre com hover ou foco.
+ * Some na faixa final do rodapé, onde cobriria o "Voltar ao topo" (como a barra do celular some no contato).
  * O botão já tem a largura do rótulo aberto; fechado, um recorte (clip-path) deixa à mostra só o círculo do
  * ícone, à direita. Abrir é só desfazer o recorte: nada muda de tamanho na página.
  * A sombra e o contorno de foco ficam no invólucro, porque o recorte apagaria os do próprio botão. O invólucro
@@ -14,12 +15,14 @@ import { WhatsAppIcon } from "./Icons";
  */
 export function FloatingWhatsApp() {
   const afterHero = useAfterHero();
+  const footerEndVisible = useSectionVisible("rodape-final");
+  const show = afterHero && !footerEndVisible;
   const { level } = useMotionLevel();
   const reduce = level === "reduced";
 
   return (
     <AnimatePresence>
-      {afterHero && (
+      {show && (
         <motion.div
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}

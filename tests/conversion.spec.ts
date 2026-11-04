@@ -57,6 +57,7 @@ test.describe("conversão no celular", () => {
       return [...states];
     });
     // Antes da saída começar a barra é interativa; durante a saída, não.
+    expect(seen).toContain("false:auto");
     expect(seen).toContain("true:none");
     await expect(page.getByTestId("mobile-action-bar")).toHaveCount(0);
   });
@@ -135,4 +136,26 @@ test.describe("conversão no desktop", () => {
     await expect.poll(async () => (await read()).clip).toMatch(/^inset\(0px round/);
     expect((await read()).width).toBe(closed.width);
   });
+});
+
+test("WhatsApp flutuante não cobre o Voltar ao topo", async ({ page }) => {
+  // Entre 768 e 1280 px o link do rodapé fica no canto direito, embaixo do botão flutuante.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openSite(page);
+  const floating = page.getByTestId("floating-whatsapp");
+  await scrollToSection(page, "historia");
+  await expect(floating).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const back = page.getByRole("link", { name: "Voltar ao topo" });
+  await expect(back).toBeInViewport();
+
+  // O botão sai de cena ou, pelo menos, não encosta no link.
+  const covers = async () => {
+    if (!(await floating.isVisible())) return false;
+    const [a, b] = await Promise.all([floating.boundingBox(), back.boundingBox()]);
+    if (!a || !b) return false;
+    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  };
+  await expect.poll(covers).toBe(false);
 });

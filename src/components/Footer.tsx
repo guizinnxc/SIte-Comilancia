@@ -86,8 +86,11 @@ export function Footer() {
         </div>
       </div>
 
-      {/* No celular, o espaço extra impede que a barra de ação fixa cubra o último texto do rodapé. */}
-      <div className="border-t border-cream/10 pb-24 md:pb-0">
+      {/*
+       * No celular, o espaço extra impede que a barra de ação fixa cubra o último texto do rodapé.
+       * O WhatsApp flutuante do desktop some enquanto esta faixa está à vista (id observado por ele).
+       */}
+      <div id="rodape-final" className="border-t border-cream/10 pb-24 md:pb-0">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
           <p>
             © {year} {restaurant.name}. Todos os direitos reservados.
