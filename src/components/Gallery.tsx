@@ -1,16 +1,9 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useIsPresent,
-  useMotionValue,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import { AnimatePresence, motion, scroll, useIsPresent, useMotionValue, useSpring } from "framer-motion";
 import { galleryPhotos as gallery } from "../content/images";
 import type { GalleryCategory, GalleryItem } from "../types";
 import { EASE } from "../lib/motion";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { trapTab } from "../lib/trapTab";
 import { ChevronIcon, CloseIcon } from "./Icons";
@@ -80,19 +73,6 @@ function rowDelays(elements: HTMLElement[]) {
     column += 1;
   }
   return delays;
-}
-
-/* Acompanha uma media query (largura da janela, tipo de ponteiro). */
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const update = () => setMatches(list.matches);
-    update();
-    list.addEventListener("change", update);
-    return () => list.removeEventListener("change", update);
-  }, [query]);
-  return matches;
 }
 
 /*
@@ -312,9 +292,20 @@ const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function Gallery
   const isPresent = useIsPresent();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // A imagem vai de +parallax a -parallax enquanto a foto cruza a janela.
-  const { scrollYProgress } = useScroll({ target: buttonRef, offset: ["start end", "end start"] });
-  const parallaxY = useTransform(scrollYProgress, [0, 1], [`${parallax}%`, `-${parallax}%`]);
+  // A imagem vai de +parallax a -parallax enquanto a foto cruza a janela. Sem parallax (telas estreitas), a foto
+  // nem acompanha a rolagem: a camada fica parada e nenhuma das fotos fica escutando a rolagem à toa.
+  const parallaxY = useMotionValue("0%");
+  useEffect(() => {
+    const button = buttonRef.current;
+    if (!button || parallax === 0) {
+      parallaxY.set("0%");
+      return;
+    }
+    return scroll((progress: number) => parallaxY.set(`${parallax * (1 - 2 * progress)}%`), {
+      target: button,
+      offset: ["start end", "end start"],
+    });
+  }, [parallax, parallaxY]);
   // Com redução de movimento ou sem IntersectionObserver, a fotografia aparece diretamente.
   const shown = reduce || !canObserve || revealAt !== undefined;
   const transition = reduce ? { duration: 0 } : { duration: REVEAL_DURATION, delay: revealAt ?? 0, ease: EASE };

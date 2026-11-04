@@ -3,6 +3,10 @@ import { restaurant } from "../src/content/site";
 import { openSite, scrollToSection } from "./helpers";
 
 const cursor = (page: import("@playwright/test").Page) => page.getByTestId("gallery-cursor");
+const firstParallax = (page: import("@playwright/test").Page) =>
+  page.locator("#galeria li button [data-parallax]").first();
+const transformOf = (locator: import("@playwright/test").Locator) =>
+  locator.evaluate((element) => getComputedStyle(element).transform);
 
 async function openGallery(page: import("@playwright/test").Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -20,6 +24,25 @@ test.describe("galeria interativa", () => {
     expect(photos).toBeGreaterThan(0);
     await expect(page.locator("#galeria li button [data-parallax]")).toHaveCount(photos);
     await expect(page.locator("#galeria li[data-parallax]")).toHaveCount(0);
+  });
+
+  test("parallax da galeria anda com a rolagem no desktop", async ({ page }) => {
+    await openGallery(page);
+    const before = await transformOf(firstParallax(page));
+    await page.evaluate(() => window.scrollBy(0, 300));
+    await expect.poll(() => transformOf(firstParallax(page))).not.toBe(before);
+  });
+
+  test("parallax da galeria fica parado no celular", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openSite(page);
+    await scrollToSection(page, "galeria");
+    await expect(page.locator("#galeria ul > li").first()).toBeVisible();
+    expect(await transformOf(firstParallax(page))).toBe("none");
+
+    await page.evaluate(() => window.scrollBy(0, 300));
+    await page.waitForTimeout(300);
+    expect(await transformOf(firstParallax(page))).toBe("none");
   });
 
   test("etiqueta Ver segue o mouse", async ({ page }) => {
