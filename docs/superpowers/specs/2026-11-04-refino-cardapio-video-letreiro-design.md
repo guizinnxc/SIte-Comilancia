@@ -116,8 +116,8 @@ Escolha: **A**.
   zoom de 1,12 → 1 enquanto o cartão sobe da borda de baixo da tela até perto do meio, preso à rolagem e
   suavizado com a mesma mola do Hero. Com movimento reduzido: entrada só com fade (o `Reveal` já faz isso) e zoom
   com metade da amplitude (1,06 → 1).
-- **Mouse (ponteiro fino):** zoom leve da foto no hover (~1,04, transição CSS), num elemento interno, separado do
-  zoom de rolagem. Sem efeito no toque.
+- **Mouse (ponteiro fino):** zoom leve da foto no hover (1,03, a classe `.card-photo` que já existe em
+  `index.css`), num elemento interno, separado do zoom de rolagem. Sem efeito no toque.
 - **Saem:** trilho fixado, carrossel, setas, bolinhas, inclinação 3D, foto seguindo o cursor, escala e opacidade
   dos vizinhos, barra de progresso, e o código que só servia a eles.
 - O `MenuPreview` continua como está. Nenhuma área da seção tem rolagem horizontal.
