@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { restaurant } from "../content/site";
 import { ClockIcon, InstagramIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "./Icons";
+import { OpenStatusBadge } from "./OpenStatusBadge";
 import { Button, Reveal, SectionHeading } from "./ui";
 
 const mapEmbedSrc = `https://www.google.com/maps?q=${encodeURIComponent(restaurant.mapQuery)}&output=embed`;
@@ -11,6 +12,9 @@ const contactLink =
   "flex h-11 w-11 items-center justify-center text-cream transition-colors duration-300 hover:text-gold focus-visible:text-gold";
 
 export function Location() {
+  // O mapa do Google demora: o placeholder fica atrás do iframe até o carregamento terminar.
+  const [mapLoaded, setMapLoaded] = useState(false);
+
   return (
     <section id="contato" className="bg-ink py-28 md:py-40">
       <div className="mx-auto grid max-w-7xl gap-16 px-6 md:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12">
@@ -34,6 +38,7 @@ export function Location() {
             <InfoRow icon={<ClockIcon />} label="Funcionamento">
               <p>{restaurant.hours.label}</p>
               <p>das {restaurant.hours.range}</p>
+              <OpenStatusBadge className="pt-2" />
             </InfoRow>
             <InfoRow icon={<PhoneIcon />} label="Telefone">
               <a href={restaurant.phoneHref} className="transition-colors hover:text-gold">
@@ -75,13 +80,25 @@ export function Location() {
 
         <Reveal delay={0.15} className="lg:col-span-6 lg:col-start-7">
           <div className="relative h-[460px] overflow-hidden bg-graphite md:h-[620px]">
+            {!mapLoaded && (
+              <div
+                data-testid="map-placeholder"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-graphite text-cream/60"
+              >
+                <PinIcon width={28} height={28} className="text-gold" />
+                <p className="text-sm tracking-wide">Carregando mapa…</p>
+              </div>
+            )}
             <iframe
               title="Mapa do Restaurante Comilância, Miguel Pereira – RJ"
               src={mapEmbedSrc}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
-              className="h-full w-full border-0 grayscale-[60%] transition-[filter] duration-700 hover:grayscale-0"
+              onLoad={() => setMapLoaded(true)}
+              // Em cores, com 15% a menos de saturação para combinar com o tom escuro do site.
+              style={{ filter: "saturate(0.85)" }}
+              className={`relative h-full w-full border-0 transition-opacity duration-500 ${mapLoaded ? "opacity-100" : "opacity-0"}`}
             />
           </div>
         </Reveal>
