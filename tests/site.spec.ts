@@ -168,10 +168,10 @@ test.describe("galeria", () => {
 test.describe("movimento reduzido", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-  test("mostra a capa no lugar do vídeo e troca o filtro sem animar", async ({ page }) => {
+  test("mantém o vídeo e troca o filtro sem animar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openGallery(page);
-    await expect(page.locator("#inicio video")).toHaveCount(0);
+    await expect(page.locator("#inicio video")).toHaveCount(1);
 
     const { frames } = await sampleFilter(page, "Buffet", "couve-linguica-carne");
     expect(Math.max(...frames.map((frame) => frame.scale))).toBe(0);
