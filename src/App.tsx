@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { FloatingWhatsApp } from "./components/FloatingWhatsApp";
 import { Footer } from "./components/Footer";
 import { Gallery } from "./components/Gallery";
 import { Gastronomy } from "./components/Gastronomy";
@@ -6,6 +7,7 @@ import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { Location } from "./components/Location";
 import { Marquee } from "./components/Marquee";
+import { MobileActionBar } from "./components/MobileActionBar";
 import { Reviews } from "./components/Reviews";
 import { Story } from "./components/Story";
 
@@ -34,6 +36,8 @@ export default function App() {
         <Location />
       </main>
       <Footer />
+      <MobileActionBar />
+      <FloatingWhatsApp />
     </>
   );
 }

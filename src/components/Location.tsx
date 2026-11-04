@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { restaurant } from "../content/site";
+import { restaurant, routeUrl } from "../content/site";
 import { ClockIcon, InstagramIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "./Icons";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { Button, Reveal, SectionHeading } from "./ui";
 
 const mapEmbedSrc = `https://www.google.com/maps?q=${encodeURIComponent(restaurant.mapQuery)}&output=embed`;
-const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(restaurant.address.full)}`;
 
 // Ícone claro que passa ao dourado com hover ou foco por teclado; a área de toque tem 44 px.
 const contactLink =
