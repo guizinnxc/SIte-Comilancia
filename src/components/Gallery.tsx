@@ -1,8 +1,17 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useIsPresent,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { galleryPhotos as gallery } from "../content/images";
 import type { GalleryCategory, GalleryItem } from "../types";
 import { EASE } from "../lib/motion";
+import { useMotionLevel } from "../lib/useMotionLevel";
 import { trapTab } from "../lib/trapTab";
 import { ChevronIcon, CloseIcon } from "./Icons";
 import { SafeImage } from "./SafeImage";
@@ -44,6 +53,11 @@ const ROW_STAGGER = 0.09;
 const ROW_TOLERANCE = 40;
 const DESKTOP_QUERY = "(min-width: 768px)";
 const canObserve = typeof window !== "undefined" && "IntersectionObserver" in window;
+// Parallax interno: a imagem corre ±5% dentro da moldura (× amplitude). A camada é maior que a moldura para não deixar borda.
+const PARALLAX_RANGE = 5;
+const PARALLAX_BLEED = 6;
+// A etiqueta "Ver" tem 72 px; a metade a centraliza no ponteiro.
+const CURSOR_SIZE = 72;
 
 // id da fotografia → atraso da revelação em segundos. Depois de revelada, a foto permanece visível.
 type Reveals = Record<string, number>;
@@ -68,6 +82,49 @@ function rowDelays(elements: HTMLElement[]) {
   return delays;
 }
 
+/* Acompanha uma media query (largura da janela, tipo de ponteiro). */
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener("change", update);
+    return () => list.removeEventListener("change", update);
+  }, [query]);
+  return matches;
+}
+
+/*
+ * Etiqueta "Ver" que segue o mouse sobre a grade, com mola. Fica em posição fixa (coordenadas da janela)
+ * e nunca recebe o ponteiro. A grade avisa quando o mouse anda e quando sai.
+ */
+function useGalleryCursor() {
+  const [shown, setShown] = useState(false);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, { stiffness: 380, damping: 32, mass: 0.6 });
+  const springY = useSpring(y, { stiffness: 380, damping: 32, mass: 0.6 });
+
+  const onPointerMove = useCallback(
+    (event: React.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      x.set(event.clientX - CURSOR_SIZE / 2);
+      y.set(event.clientY - CURSOR_SIZE / 2);
+      if (!shown) {
+        // Na entrada a etiqueta já nasce sob o ponteiro, sem cruzar a tela.
+        springX.jump(x.get());
+        springY.jump(y.get());
+        setShown(true);
+      }
+    },
+    [shown, x, y, springX, springY],
+  );
+  const onPointerLeave = useCallback(() => setShown(false), []);
+
+  return { shown, springX, springY, onPointerMove, onPointerLeave };
+}
+
 export function Gallery() {
   const [filter, setFilter] = useState<Filter>("todos");
   // A foto aberta é guardada pelo id: o índice muda com o filtro e apontaria para outra fotografia.
@@ -75,6 +132,11 @@ export function Gallery() {
   const [reveals, setReveals] = useState<Reveals>({});
   const revealsRef = useRef<Reveals>({});
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const { level, amplitude } = useMotionLevel();
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const finePointer = useMediaQuery("(pointer: fine)");
+  const cursor = useGalleryCursor();
+  const showCursor = level === "full" && finePointer;
   const visible = filter === "todos" ? gallery : gallery.filter((item) => item.category === filter);
   const openIndex = visible.findIndex((item) => item.id === openId);
 
@@ -172,7 +234,11 @@ export function Gallery() {
          * As fotos que saem são retiradas do fluxo e ancoradas nesta lista, por isso ela é posicionada.
          * O z-index as mantém visíveis até o fim do fade, quando a próxima seção sobe com a grade mais curta.
          */}
-        <ul className="relative z-10 mt-16 grid auto-rows-[200px] grid-cols-2 gap-3 md:auto-rows-[260px] md:grid-cols-6 md:gap-5">
+        <ul
+          onPointerMove={showCursor ? cursor.onPointerMove : undefined}
+          onPointerLeave={showCursor ? cursor.onPointerLeave : undefined}
+          className="relative z-10 mt-16 grid auto-rows-[200px] grid-cols-2 gap-3 md:auto-rows-[260px] md:grid-cols-6 md:gap-5"
+        >
           <AnimatePresence mode="popLayout">
             {visible.map((item, index) => (
               <GalleryTile
@@ -180,6 +246,7 @@ export function Gallery() {
                 item={item}
                 span={tileSpans[index % tileSpans.length] ?? ""}
                 revealAt={reveals[item.id]}
+                parallax={desktop ? PARALLAX_RANGE * amplitude : 0}
                 onOpen={() => setOpenId(item.id)}
                 onFocusReveal={revealNow}
                 observe={observe}
@@ -189,6 +256,20 @@ export function Gallery() {
           </AnimatePresence>
         </ul>
       </div>
+
+      {showCursor && (
+        <motion.div
+          data-testid="gallery-cursor"
+          aria-hidden="true"
+          initial={false}
+          animate={{ opacity: cursor.shown ? 1 : 0, scale: cursor.shown ? 1 : 0.6 }}
+          transition={{ duration: 0.25, ease: EASE }}
+          style={{ x: cursor.springX, y: cursor.springY, width: CURSOR_SIZE, height: CURSOR_SIZE }}
+          className="pointer-events-none fixed left-0 top-0 z-20 flex items-center justify-center rounded-full bg-gold text-[11px] font-medium uppercase tracking-[0.2em] text-ink"
+        >
+          Ver
+        </motion.div>
+      )}
 
       <AnimatePresence>
         {openIndex >= 0 && (
@@ -209,6 +290,8 @@ interface GalleryTileProps {
   item: GalleryItem;
   span: string;
   revealAt: number | undefined;
+  // Amplitude do parallax interno em % da moldura; 0 desliga (telas estreitas).
+  parallax: number;
   onOpen: () => void;
   onFocusReveal: (id: string) => void;
   observe: (element: HTMLElement) => void;
@@ -221,12 +304,17 @@ interface GalleryTileProps {
  */
 // O AnimatePresence em modo popLayout mede cada item pela referência, por isso o encaminhamento.
 const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function GalleryTile(
-  { item, span, revealAt, onOpen, onFocusReveal, observe, unobserve },
+  { item, span, revealAt, parallax, onOpen, onFocusReveal, observe, unobserve },
   ref,
 ) {
-  const reduce = useReducedMotion();
+  // A revelação e o filtro seguem instantâneos com movimento reduzido; só o parallax continua, com metade da amplitude.
+  const reduce = useMotionLevel().level === "reduced";
   const isPresent = useIsPresent();
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // A imagem vai de +parallax a -parallax enquanto a foto cruza a janela.
+  const { scrollYProgress } = useScroll({ target: buttonRef, offset: ["start end", "end start"] });
+  const parallaxY = useTransform(scrollYProgress, [0, 1], [`${parallax}%`, `-${parallax}%`]);
   // Com redução de movimento ou sem IntersectionObserver, a fotografia aparece diretamente.
   const shown = reduce || !canObserve || revealAt !== undefined;
   const transition = reduce ? { duration: 0 } : { duration: REVEAL_DURATION, delay: revealAt ?? 0, ease: EASE };
@@ -256,28 +344,37 @@ const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function Gallery
           className="h-full w-full"
         >
           <button
+            ref={buttonRef}
             type="button"
             onClick={onOpen}
             onFocus={() => onFocusReveal(item.id)}
             aria-label={`Ampliar foto: ${item.alt}`}
             className="group relative block h-full w-full overflow-hidden text-left"
           >
+            {/* A camada de parallax fica dentro do botão: o transform do li é medido pelos testes. */}
             <motion.div
-              initial={shown ? false : { scale: REVEAL_SCALE }}
-              animate={shown ? { scale: 1 } : { scale: REVEAL_SCALE }}
-              transition={transition}
-              className="absolute inset-0"
+              data-parallax
+              style={{ y: parallaxY, top: `-${PARALLAX_BLEED}%`, bottom: `-${PARALLAX_BLEED}%` }}
+              className="absolute inset-x-0"
             >
-              <SafeImage
-                src={item.src}
-                alt={item.alt}
-                sizes="(min-width: 768px) 40vw, 50vw"
-                className="card-photo h-full w-full"
-              />
+              <motion.div
+                initial={shown ? false : { scale: REVEAL_SCALE }}
+                animate={shown ? { scale: 1 } : { scale: REVEAL_SCALE }}
+                transition={transition}
+                className="h-full w-full"
+              >
+                <SafeImage
+                  src={item.src}
+                  alt={item.alt}
+                  sizes="(min-width: 768px) 40vw, 50vw"
+                  className="card-photo h-full w-full"
+                />
+              </motion.div>
             </motion.div>
+            {/* A legenda sobe 12 px e aparece no hover e no foco do teclado. */}
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent px-4 pb-4 pt-14 font-serif text-lg italic text-champagne opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100"
+              className="absolute inset-x-0 bottom-0 translate-y-3 bg-gradient-to-t from-ink/85 to-transparent px-4 pb-4 pt-14 font-serif text-lg italic text-champagne opacity-0 transition-[opacity,transform] duration-500 ease-editorial group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:translate-y-0"
             >
               {item.caption}
             </span>
@@ -300,7 +397,7 @@ function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps) {
   const total = items.length;
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useMotionLevel().level === "reduced";
   // Durante o fade de saída o diálogo segue montado, mas já não responde ao teclado nem ao mouse.
   const isPresent = useIsPresent();
 
