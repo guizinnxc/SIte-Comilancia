@@ -5,6 +5,10 @@ import { noHorizontalOverflow, openSite, scrollToSection } from "./helpers";
 const readTransform = (page: Page) =>
   page.getByTestId("marquee-track").evaluate((el) => getComputedStyle(el).transform);
 
+/* Deslocamento horizontal do trilho do letreiro, em px. */
+const readX = (page: Page) =>
+  page.getByTestId("marquee-track").evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+
 /* Primeiro valor do inset() do clip-path, em número (0px e 0% valem 0). */
 const readInsetTop = (page: Page) =>
   page.getByTestId("story-photo").evaluate((el) => {
@@ -89,6 +93,20 @@ test.describe("movimento reduzido", () => {
     await page.evaluate(() => window.scrollBy(0, 150));
     await page.waitForTimeout(300);
     expect(await readTransform(page)).not.toBe(antes);
+  });
+
+  test("letreiro anda devagar com a rolagem no movimento reduzido", async ({ page }) => {
+    await openSite(page);
+    await mostrarLetreiro(page);
+    await page.waitForTimeout(300);
+    const antes = await readX(page);
+
+    // Cerca de 0,3 px por px rolado: no máximo a metade da rolagem, como o ritmo do modo completo pede.
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await expect.poll(() => readX(page)).not.toBe(antes);
+    const porPx = Math.abs((await readX(page)) - antes) / 200;
+    expect(porPx).toBeGreaterThan(0.1);
+    expect(porPx).toBeLessThanOrEqual(0.5);
   });
 
   test("cortina da História abre pela metade do caminho", async ({ page }) => {

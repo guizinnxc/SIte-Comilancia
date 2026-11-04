@@ -7,6 +7,8 @@ const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${
 
 // Um ciclo é o deslocamento de metade do trilho (-50%): 40 s no ritmo normal.
 const PORCENTAGEM_POR_SEGUNDO = 50 / 40;
+// Movimento reduzido: o trilho anda 0,3 px a cada px rolado, cerca de metade do ritmo do modo completo.
+const PX_POR_PX_ROLADO = 0.3;
 
 /* Um bloco da frase. Cada termo carrega o próprio separador, então dois blocos iguais têm exatamente a mesma largura. */
 function Frase() {
@@ -26,11 +28,11 @@ function Frase() {
 
 /*
  * Letreiro entre o Hero e a História. Anda sozinho e acelera (ou inverte) com a velocidade da rolagem.
- * Com movimento reduzido nunca anda parado: o deslocamento só acompanha a rolagem, com metade da amplitude.
+ * Com movimento reduzido nunca anda parado: o deslocamento só acompanha a rolagem, a 0,3 px por px rolado.
  * O trilho tem dois grupos iguais, e o primeiro desliza até onde o segundo começa; aí volta ao zero sem emenda.
  */
 export function Marquee() {
-  const { level, amplitude } = useMotionLevel();
+  const { level } = useMotionLevel();
   const reduced = level === "reduced";
   const faixa = useRef<HTMLElement>(null);
 
@@ -65,9 +67,14 @@ export function Marquee() {
   }, [anda, posicao, velocidade]);
   const xAutomatico = useTransform(posicao, (valor) => `${valor}%`);
 
-  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa.
+  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa. Enquanto ela atravessa a tela, a rolagem
+  // percorre a altura da janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho,
+  // que tem perto de 10 mil px de largura).
   const { scrollYProgress } = useScroll({ target: faixa, offset: ["start end", "end start"] });
-  const xRolagem = useTransform(scrollYProgress, [0, 1], ["0%", `${-50 * amplitude}%`]);
+  const xRolagem = useTransform(
+    scrollYProgress,
+    (progresso) => -progresso * (window.innerHeight + (faixa.current?.offsetHeight ?? 0)) * PX_POR_PX_ROLADO,
+  );
 
   return (
     <section
