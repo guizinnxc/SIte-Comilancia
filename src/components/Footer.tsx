@@ -85,7 +85,8 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-cream/10">
+      {/* No celular, o espaço extra impede que a barra de ação fixa cubra o último texto do rodapé. */}
+      <div className="border-t border-cream/10 pb-24 md:pb-0">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
           <p>
             © {year} {restaurant.name}. Todos os direitos reservados.

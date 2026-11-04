@@ -46,6 +46,9 @@ export const restaurant = {
   },
 } as const;
 
+// Rota do Google Maps até o restaurante: "Como chegar" na localização e na barra de ação do celular.
+export const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(restaurant.address.full)}`;
+
 // Ordem da navegação, conforme o briefing.
 export const navigation: NavItem[] = [
   { label: "Início", href: "#inicio" },
