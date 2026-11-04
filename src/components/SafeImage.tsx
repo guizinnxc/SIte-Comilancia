@@ -55,7 +55,7 @@ function Placeholder({ label }: { label: string }) {
       className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-graphite via-ink to-ink"
     >
       <div className="absolute inset-4 border border-gold/20" />
-      <span className="font-script text-8xl text-gold/60 md:text-9xl">C</span>
+      <span className="font-serif italic text-8xl text-gold/60 md:text-9xl">C</span>
     </div>
   );
 }

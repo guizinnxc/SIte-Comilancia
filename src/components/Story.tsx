@@ -29,7 +29,7 @@ export function Story() {
           <h2 className="font-serif text-4xl font-medium leading-[1.05] md:text-5xl lg:text-6xl">
             Uma história feita de <span className="italic">sabores e encontros.</span>
           </h2>
-          <p className="mt-6 font-script text-3xl text-ink/80 md:text-4xl">Desde {restaurant.foundedYear}, da nossa família para a sua.</p>
+          <p className="mt-6 font-serif italic text-2xl text-ink/80 md:text-3xl">Desde {restaurant.foundedYear}, da nossa família para a sua.</p>
 
           <div className="mt-10 space-y-6 text-base leading-relaxed text-ink/75 md:text-lg">
             <p>
