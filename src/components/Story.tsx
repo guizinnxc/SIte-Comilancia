@@ -59,7 +59,11 @@ export function Story() {
               />
             </motion.div>
           </motion.div>
-          <div className="absolute -bottom-8 right-4 bg-ink px-7 py-6 text-cream md:-right-8 md:px-9 md:py-8">
+          <div
+            role="img"
+            aria-label={`Desde ${restaurant.foundedYear}`}
+            className="absolute -bottom-8 right-4 bg-ink px-7 py-6 text-cream md:-right-8 md:px-9 md:py-8"
+          >
             <p className="text-[10px] font-medium uppercase tracking-eyebrow text-cream/70">Desde</p>
             <FoundedYear ativo={fotoVisivel} />
           </div>
