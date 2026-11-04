@@ -65,6 +65,7 @@ export const gastronomy: GastronomyItem[] = [
     description: "Buffet a quilo, com o sabor da cozinha brasileira de todos os dias.",
     image: images.buffet,
     imagePosition: "50% 42%",
+    cta: { label: "Venha hoje", href: "#contato" },
   },
   {
     id: "japonesa",
@@ -73,7 +74,7 @@ export const gastronomy: GastronomyItem[] = [
     description: "Culinária japonesa à la carte, preparada com o mesmo cuidado da nossa casa.",
     image: images.japanese,
     imagePosition: "50% 40%",
-    menuLink: { label: "Ver cardápio japonês", href: restaurant.menuUrl },
+    cta: { label: "Ver cardápio japonês", href: restaurant.menuUrl, external: true },
   },
   {
     id: "sobremesas",
@@ -82,13 +83,14 @@ export const gastronomy: GastronomyItem[] = [
     description: "Para encerrar a refeição com um momento especial.",
     image: images.dessert,
     imagePosition: "50% 55%",
+    cta: { label: "Venha hoje", href: "#contato" },
   },
 ];
 
 /*
  * Cardápio geral do restaurante: preparado para ser preenchido no futuro.
  * Enquanto a lista estiver vazia, nenhum cardápio geral é exibido. O cardápio japonês
- * aparece só na seção de gastronomia japonesa (menuLink).
+ * aparece só na seção de gastronomia japonesa (cta externo).
  */
 export const menuCategories: MenuCategory[] = [];
 
