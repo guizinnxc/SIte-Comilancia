@@ -40,7 +40,8 @@ export function Location() {
               <OpenStatusBadge className="pt-2" />
             </InfoRow>
             <InfoRow icon={<PhoneIcon />} label="Telefone">
-              <a href={restaurant.phoneHref} className="transition-colors hover:text-gold">
+              {/* Área de toque de 44 px; a margem negativa mantém a altura da linha como antes. */}
+              <a href={restaurant.phoneHref} className="-my-2 inline-flex min-h-11 items-center transition-colors hover:text-gold">
                 {restaurant.phoneDisplay}
               </a>
             </InfoRow>

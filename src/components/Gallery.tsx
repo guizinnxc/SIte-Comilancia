@@ -219,7 +219,7 @@ export function Gallery() {
                     setFilter(option.value);
                     setOpenId(null);
                   }}
-                  className={`px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-500 ease-editorial ${
+                  className={`min-h-11 px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-500 ease-editorial ${
                     active ? "bg-gold text-ink" : "border border-cream/20 text-cream/70 hover:border-gold hover:text-gold"
                   }`}
                 >

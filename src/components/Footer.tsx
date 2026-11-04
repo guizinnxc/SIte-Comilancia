@@ -19,10 +19,11 @@ export function Footer() {
 
         <nav aria-label="Rodapé" className="lg:col-span-2">
           <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">Navegação</p>
-          <ul className="mt-6 space-y-3 text-sm">
+          {/* Cada link tem 44 px de altura (área de toque); o mt-3 compensa o respiro interno do primeiro. */}
+          <ul className="mt-3 text-sm">
             {navigation.map((item) => (
               <li key={item.href}>
-                <a href={item.href} className="transition-colors hover:text-gold">
+                <a href={item.href} className="inline-flex min-h-11 min-w-11 items-center transition-colors hover:text-gold">
                   {item.label}
                 </a>
               </li>
@@ -91,7 +92,11 @@ export function Footer() {
           <p>
             © {year} {restaurant.name}. Todos os direitos reservados.
           </p>
-          <a href="#inicio" className="uppercase tracking-eyebrow transition-colors hover:text-gold">
+          {/* Área de toque de 44 px; a margem negativa mantém a faixa com a altura de antes. */}
+          <a
+            href="#inicio"
+            className="-my-3.5 inline-flex min-h-11 items-center self-start uppercase tracking-eyebrow transition-colors hover:text-gold md:self-auto"
+          >
             Voltar ao topo
           </a>
         </div>
