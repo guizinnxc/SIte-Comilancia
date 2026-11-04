@@ -1,13 +1,27 @@
 import { useEffect, useRef } from "react";
-import { motion, useInView, useMotionValue, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+  useVelocity,
+  wrap,
+} from "framer-motion";
 import { restaurant } from "../content/site";
+import { SCROLL_SPRING } from "../lib/motion";
 import { useMotionLevel } from "../lib/useMotionLevel";
 
 const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${restaurant.foundedYear}`, "Miguel Pereira"];
 
-// Um ciclo é o deslocamento de metade do trilho (-50%): 40 s no ritmo normal.
-const PORCENTAGEM_POR_SEGUNDO = 50 / 40;
-// Movimento reduzido: o trilho anda 0,3 px a cada px rolado, cerca de metade do ritmo do modo completo.
+// Cada metade do trilho tem que ser mais larga que a tela mais larga suportada (2560 px); senão, no pior ponto do
+// ciclo, o fim do trilho aparece. A 12 px uma frase mede ~1200 px: duas (~2400 px) não bastam, três (~3600 px) passam.
+const REPETICOES = 3;
+
+// Ritmo base do modo completo, em px por segundo.
+const PX_POR_SEGUNDO = 40;
+// Movimento reduzido: o trilho anda 0,3 px a cada px rolado.
 const PX_POR_PX_ROLADO = 0.3;
 
 /* Um bloco da frase. Cada termo carrega o próprio separador, então dois blocos iguais têm exatamente a mesma largura. */
@@ -17,9 +31,7 @@ function Frase() {
       {TERMOS.map((termo) => (
         <span key={termo} className="flex shrink-0 items-center">
           {termo}
-          <span aria-hidden="true" className="px-6 text-gold md:px-10">
-            ✦
-          </span>
+          <span aria-hidden="true" className="mx-8 h-1 w-1 rounded-full bg-gold/70 md:mx-12" />
         </span>
       ))}
     </>
@@ -27,16 +39,31 @@ function Frase() {
 }
 
 /*
- * Letreiro entre o Hero e a História. Anda sozinho e acelera (ou inverte) com a velocidade da rolagem.
- * Com movimento reduzido nunca anda parado: o deslocamento só acompanha a rolagem, a 0,3 px por px rolado.
+ * Letreiro entre o Hero e a História: faixa baixa, com letras miúdas em caixa-alta. Anda sozinho, devagar, e acelera
+ * (ou inverte) com a velocidade da rolagem. Com movimento reduzido nunca anda parado: o deslocamento só acompanha a
+ * rolagem, a 0,3 px por px rolado, e desliza entre os degraus da roda do mouse com a mola dos efeitos de rolagem.
  * O trilho tem dois grupos iguais, e o primeiro desliza até onde o segundo começa; aí volta ao zero sem emenda.
  */
 export function Marquee() {
   const { level } = useMotionLevel();
   const reduced = level === "reduced";
   const faixa = useRef<HTMLElement>(null);
+  const primeiroGrupo = useRef<HTMLDivElement>(null);
 
-  // Modo completo: posição própria do trilho, em % da largura dele, sempre entre -50 e 0.
+  // Largura do primeiro grupo, em px: é o curso do trilho. Muda quando a fonte termina de carregar e quando a tela
+  // passa dos 11 px do celular para os 12 px do computador, por isso é acompanhada e não calculada uma vez só.
+  const largura = useRef(0);
+  useEffect(() => {
+    const grupo = primeiroGrupo.current;
+    if (!grupo) return;
+    const observador = new ResizeObserver(([medida]) => {
+      if (medida) largura.current = medida.contentRect.width;
+    });
+    observador.observe(grupo);
+    return () => observador.disconnect();
+  }, []);
+
+  // Modo completo: posição própria do trilho, em px, sempre entre -largura e 0.
   const posicao = useMotionValue(0);
   const direcao = useRef(-1);
   const { scrollY } = useScroll();
@@ -56,23 +83,24 @@ export function Marquee() {
       const atual = velocidade.get();
       if (atual > 20) direcao.current = -1;
       else if (atual < -20) direcao.current = 1;
-      // Em repouso anda no ritmo base; a 1000 px/s de rolagem chega a 5x.
-      const impulso = 1 + Math.min(Math.abs(atual) / 250, 4);
-      const proximo = posicao.get() + direcao.current * PORCENTAGEM_POR_SEGUNDO * impulso * (delta / 1000);
-      posicao.set(((((proximo + 50) % 50) + 50) % 50) - 50);
+      // Em repouso anda no ritmo base; a 375 px/s de rolagem chega a 2,5x.
+      const impulso = 1 + Math.min(Math.abs(atual) / 250, 1.5);
+      const proximo = posicao.get() + direcao.current * PX_POR_SEGUNDO * impulso * (delta / 1000);
+      // Sem a primeira medida do grupo ainda não há curso: o trilho espera onde está.
+      if (largura.current > 0) posicao.set(wrap(-largura.current, 0, proximo));
       quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
   }, [anda, posicao, velocidade]);
-  const xAutomatico = useTransform(posicao, (valor) => `${valor}%`);
 
-  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa. Enquanto ela atravessa a tela, a rolagem
-  // percorre a altura da janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho,
-  // que tem perto de 10 mil px de largura).
+  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa, suavizado pela mola única dos efeitos de
+  // rolagem (a roda do mouse rola aos saltos; o trilho desliza entre eles). Enquanto a faixa atravessa a tela, a
+  // rolagem percorre a altura da janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho).
   const { scrollYProgress } = useScroll({ target: faixa, offset: ["start end", "end start"] });
+  const progressoSuave = useSpring(scrollYProgress, SCROLL_SPRING);
   const xRolagem = useTransform(
-    scrollYProgress,
+    progressoSuave,
     (progresso) => -progresso * (window.innerHeight + (faixa.current?.offsetHeight ?? 0)) * PX_POR_PX_ROLADO,
   );
 
@@ -81,17 +109,23 @@ export function Marquee() {
       ref={faixa}
       aria-hidden="true"
       data-testid="marquee"
-      className="overflow-hidden border-y border-gold/20 bg-ink py-6 text-cream md:py-8"
+      className="overflow-hidden border-y border-cream/10 bg-ink py-4 md:py-5"
     >
       <motion.div
         data-testid="marquee-track"
-        style={{ x: reduced ? xRolagem : xAutomatico }}
-        className="flex w-max whitespace-nowrap font-serif text-5xl font-medium italic leading-none will-change-transform md:text-7xl"
+        style={{ x: reduced ? xRolagem : posicao }}
+        className="flex w-max whitespace-nowrap font-sans text-[11px] font-medium uppercase leading-none tracking-[0.32em] text-cream/60 will-change-transform md:text-xs md:leading-none"
       >
         {[0, 1].map((grupo) => (
-          <div key={grupo} className="flex shrink-0">
-            <Frase />
-            <Frase />
+          <div
+            key={grupo}
+            ref={grupo === 0 ? primeiroGrupo : undefined}
+            data-testid="marquee-group"
+            className="flex shrink-0"
+          >
+            {Array.from({ length: REPETICOES }, (_, repeticao) => (
+              <Frase key={repeticao} />
+            ))}
           </div>
         ))}
       </motion.div>

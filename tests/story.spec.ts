@@ -20,6 +20,17 @@ const readInsetTop = (page: Page) =>
 const mostrarLetreiro = (page: Page) =>
   page.getByTestId("marquee").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
 
+/* Espera o letreiro parar: duas leituras iguais com 200 ms de intervalo. */
+async function letreiroParado(page: Page) {
+  await expect
+    .poll(async () => {
+      const antes = await readX(page);
+      await page.waitForTimeout(200);
+      return (await readX(page)) === antes;
+    })
+    .toBe(true);
+}
+
 /* Maior deslocamento vertical (fração da altura) que o parallax da foto da História atinge ao rolar a página toda. */
 const maiorParallax = (page: Page) =>
   page.evaluate(async () => {
@@ -48,6 +59,22 @@ test.describe("movimento completo", () => {
     expect(depois).not.toBe(antes);
   });
 
+  test("letreiro anda devagar sozinho", async ({ page }) => {
+    await openSite(page);
+    await mostrarLetreiro(page);
+    // Dá tempo de o impulso do salto até a faixa se acalmar: só resta o ritmo base de 40 px/s.
+    await page.waitForTimeout(1500);
+    const largura = await page.getByTestId("marquee-group").first().evaluate((el) => el.getBoundingClientRect().width);
+    const antes = await readX(page);
+    await page.waitForTimeout(1000);
+    const depois = await readX(page);
+
+    // O módulo cobre a volta do trilho ao zero no meio da medida.
+    const andou = (((antes - depois) % largura) + largura) % largura;
+    expect(andou).toBeGreaterThan(25);
+    expect(andou).toBeLessThan(60);
+  });
+
   test("letreiro fora da tela não anda", async ({ page }) => {
     await openSite(page);
     // No topo da página o Hero ocupa a tela inteira e o letreiro está abaixo dela.
@@ -55,6 +82,22 @@ test.describe("movimento completo", () => {
     const antes = await readTransform(page);
     await page.waitForTimeout(600);
     expect(await readTransform(page)).toBe(antes);
+  });
+
+  test("trocar o movimento com o letreiro à vista não deixa buraco", async ({ page }) => {
+    await openSite(page);
+    await mostrarLetreiro(page);
+    await page.waitForTimeout(800);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(800);
+
+    // O trilho segue cobrindo a faixa de ponta a ponta: começa à esquerda da tela e termina à direita dela.
+    const { left, right, tela } = await page.getByTestId("marquee-track").evaluate((el) => {
+      const caixa = el.getBoundingClientRect();
+      return { left: caixa.left, right: caixa.right, tela: document.documentElement.clientWidth };
+    });
+    expect(left).toBeLessThanOrEqual(0);
+    expect(right).toBeGreaterThanOrEqual(tela);
   });
 
   test("cortina revela a foto da História", async ({ page }) => {
@@ -85,28 +128,60 @@ test.describe("movimento reduzido", () => {
   test("letreiro parado sem rolagem com movimento reduzido", async ({ page }) => {
     await openSite(page);
     await mostrarLetreiro(page);
-    await page.waitForTimeout(300);
+    await letreiroParado(page);
     const antes = await readTransform(page);
     await page.waitForTimeout(600);
     expect(await readTransform(page)).toBe(antes);
 
     await page.evaluate(() => window.scrollBy(0, 150));
-    await page.waitForTimeout(300);
-    expect(await readTransform(page)).not.toBe(antes);
+    await expect.poll(() => readTransform(page)).not.toBe(antes);
   });
 
   test("letreiro anda devagar com a rolagem no movimento reduzido", async ({ page }) => {
     await openSite(page);
     await mostrarLetreiro(page);
-    await page.waitForTimeout(300);
+    await letreiroParado(page);
     const antes = await readX(page);
 
     // Cerca de 0,3 px por px rolado: no máximo a metade da rolagem, como o ritmo do modo completo pede.
+    // O trilho desliza até o novo ponto, então a medida só vale depois que ele para.
     await page.evaluate(() => window.scrollBy(0, 200));
     await expect.poll(() => readX(page)).not.toBe(antes);
+    await letreiroParado(page);
     const porPx = Math.abs((await readX(page)) - antes) / 200;
     expect(porPx).toBeGreaterThan(0.1);
     expect(porPx).toBeLessThanOrEqual(0.5);
+  });
+
+  test("letreiro desliza entre os degraus da rolagem", async ({ page }) => {
+    await openSite(page);
+    await mostrarLetreiro(page);
+    await letreiroParado(page);
+
+    // Um degrau de roda do mouse (100 px de uma vez): o trilho tem que escorregar até o novo ponto, não saltar.
+    const { antes, amostras } = await page.evaluate(async () => {
+      const trilho = document.querySelector('[data-testid="marquee-track"]')!;
+      const lerX = () => new DOMMatrixReadOnly(getComputedStyle(trilho).transform).m41;
+      const antes = lerX();
+      window.scrollBy({ top: 100, behavior: "instant" });
+      const amostras: number[] = [];
+      const inicio = performance.now();
+      await new Promise<void>((fim) => {
+        const quadro = () => {
+          amostras.push(lerX());
+          if (performance.now() - inicio < 900) requestAnimationFrame(quadro);
+          else fim();
+        };
+        requestAnimationFrame(quadro);
+      });
+      return { antes, amostras };
+    });
+
+    const passo = Math.abs(amostras[amostras.length - 1]! - antes);
+    expect(passo).toBeGreaterThan(10);
+    // Passa por vários valores intermediários, e o primeiro quadro anda bem menos que o degrau inteiro.
+    expect(new Set(amostras.map((v) => v.toFixed(1))).size).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(amostras[0]! - antes)).toBeLessThan(0.6 * passo);
   });
 
   test("cortina da História abre pela metade do caminho", async ({ page }) => {
@@ -156,4 +231,57 @@ test("letreiro não causa rolagem lateral", async ({ page }) => {
   await openSite(page);
   await expect(page.getByTestId("marquee")).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+/* Os termos do letreiro, na ordem em que aparecem. */
+const TERMOS_DO_LETREIRO = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", "Desde 1991", "Miguel Pereira"];
+
+for (const { width, height, alturaMaxima } of [
+  { width: 1440, height: 900, alturaMaxima: 64 },
+  { width: 390, height: 844, alturaMaxima: 56 },
+]) {
+  test(`letreiro discreto a ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSite(page);
+
+    // Faixa baixa.
+    const faixa = page.getByTestId("marquee");
+    expect(await faixa.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(alturaMaxima);
+
+    // Letras pequenas, em caixa-alta, na fonte sem serifa e sem itálico.
+    const estilo = await page.getByTestId("marquee-track").evaluate((el) => {
+      const css = getComputedStyle(el);
+      return {
+        tamanho: parseFloat(css.fontSize),
+        caixa: css.textTransform,
+        familia: css.fontFamily,
+        estilo: css.fontStyle,
+      };
+    });
+    expect(estilo.tamanho).toBeLessThanOrEqual(13);
+    expect(estilo.caixa).toBe("uppercase");
+    expect(estilo.familia).toContain("Manrope");
+    expect(estilo.estilo).toBe("normal");
+
+    // Sem o "✦" de antes, e os mesmos termos, na mesma ordem.
+    expect((await faixa.textContent()) ?? "").not.toContain("✦");
+    const textoDoGrupo = (await page.getByTestId("marquee-group").first().textContent()) ?? "";
+    const posicoes = TERMOS_DO_LETREIRO.map((termo) => textoDoGrupo.indexOf(termo));
+    expect(Math.min(...posicoes)).toBeGreaterThanOrEqual(0);
+    expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
+  });
+}
+
+test("letreiro sem buraco a 2560 px", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await openSite(page);
+  // A largura de cada metade depende da fonte já carregada.
+  await page.evaluate(() => document.fonts.ready);
+
+  // Cada metade do trilho é mais larga que a tela: no pior ponto do ciclo, o fim do trilho ainda passa da borda direita.
+  const grupos = page.getByTestId("marquee-group");
+  await expect(grupos).toHaveCount(2);
+  const larguras = await grupos.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+  const tela = await page.evaluate(() => document.documentElement.clientWidth);
+  for (const largura of larguras) expect(largura).toBeGreaterThanOrEqual(tela);
 });
