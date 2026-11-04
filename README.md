@@ -53,14 +53,21 @@ o site aberto.
   no canto inferior direito ("Pausar vídeo" / "Reproduzir vídeo") permite pará-lo; a escolha fica guardada no
   navegador. Com o Hero fora da tela o vídeo pausa sozinho e volta ao reaparecer (se a pessoa não o pausou).
 - **Com movimento reduzido, continuam os efeitos que só se movem enquanto a pessoa rola, com metade da
-  amplitude:** parallax, cortina da foto da História, recolhimento do vídeo do Hero, barra de progresso e o
-  letreiro (que então só anda com a rolagem, nunca sozinho).
+  amplitude:** parallax, cortina da foto da História, recolhimento do vídeo do Hero e o letreiro (que então só
+  anda com a rolagem, nunca sozinho, a 0,3 px por px rolado). A barra de progresso também continua, inteira,
+  porque só mostra a posição na página.
 - **Com movimento reduzido, desligam-se:** a rolagem horizontal fixada da Gastronomia (vira um carrossel com
   setas), a inclinação 3D e a foto que segue o cursor, a etiqueta "Ver" da galeria, o ponto pulsante do selo e
   a contagem do "1991" (mostra o ano direto). As entradas com deslocamento viram um fade curto, e a troca de
   filtro da galeria não anima.
+- **Com movimento reduzido, o CSS também encurta tudo:** `src/index.css` leva a quase zero (0,01 ms) a duração
+  de todas as transições e animações em CSS da página (hover, troca de cor, o fade de entrada do vídeo) e
+  desliga a rolagem suave dos links. Os efeitos acima, feitos com Framer Motion, não dependem dessa regra:
+  seguem o `useMotionLevel`.
 
-As animações usam só `transform`, `opacity` e `clip-path`; links e botões têm área de toque de 44 px.
+As animações usam só `transform`, `opacity` e `clip-path`; links e botões têm área de toque de 44 px. A exceção
+aceita são os links do menu do cabeçalho no desktop: são mais baixos que 44 px, mas só aparecem a partir de
+1280 px, para uso com mouse (por isso `tests/responsive.spec.ts` confere só `main` e o rodapé).
 
 ## Testes
 
@@ -70,20 +77,22 @@ npm test
 
 Os testes de regressão ficam em `tests/` e rodam no Google Chrome instalado na
 máquina. Eles sobem o site sozinhos, na porta 5199. Para usar um servidor já aberto em outra porta:
-`BASE_URL=http://localhost:5209 npx playwright test`.
+`BASE_URL=http://localhost:5209 npx playwright test` (bash, macOS e Linux) ou, no PowerShell do Windows,
+`$env:BASE_URL="http://localhost:5209"; npx playwright test` (no PowerShell a variável vale até fechar o
+terminal; `Remove-Item Env:BASE_URL` volta à porta 5199).
 
 | Arquivo | O que cobre |
 | --- | --- |
 | `tests/site.spec.ts` | Galeria (filtros, saída das fotos, mosaico), lightbox, navegação e links diretos, menu do celular, layout do rodapé, console sem erros, arquivos publicados e "cada foto uma vez" |
 | `tests/foundations.spec.ts` | `getOpenStatus` (bordas do horário no fuso de São Paulo), remoção da Sacramento, movimento reduzido ligado com o site aberto |
 | `tests/assets.spec.ts` | Vídeos e pôsteres do Hero existem e são leves |
-| `tests/hero.spec.ts` | Vídeo tocando com e sem movimento reduzido, botão de pausa (com e sem `localStorage`), autoplay bloqueado, pausa fora da tela, recolhimento, selo, links diretos |
-| `tests/story.spec.ts` | Letreiro (anda sozinho, parado fora da tela e com movimento reduzido), cortina e parallax da História, contagem do ano |
+| `tests/hero.spec.ts` | Vídeo tocando com e sem movimento reduzido, botão de pausa (com e sem `localStorage`), autoplay bloqueado, pausa fora da tela, link direto para `#contato` sem tocar o vídeo, recolhimento (com a sobreposição saindo junto com o texto), Shift+Tab de volta ao texto, indicador de rolagem no celular deitado, selo, links diretos |
+| `tests/story.spec.ts` | Letreiro (anda sozinho, parado fora da tela; com movimento reduzido, parado sem rolagem e devagar com ela), cortina e parallax da História, contagem do ano |
 | `tests/gastronomy.spec.ts` | Trilho fixado no desktop, foco pelo teclado, CTAs, carrossel com setas (movimento reduzido) e com snap (celular) |
-| `tests/gallery-reviews.spec.ts` | Parallax e etiqueta da galeria, convite das Avaliações |
+| `tests/gallery-reviews.spec.ts` | Parallax da galeria (anda no desktop, parado no celular), etiqueta "Ver", convite das Avaliações |
 | `tests/header-location.spec.ts` | Barra de progresso, menu, destaque do menu, mapa com placeholder, selo na Localização |
-| `tests/conversion.spec.ts` | Barra de ação do celular e WhatsApp flutuante do desktop |
-| `tests/responsive.spec.ts` | De 360 a 1920 px (e 375 × 640), com e sem movimento reduzido: sem rolagem lateral e áreas de toque de 44 px |
+| `tests/conversion.spec.ts` | Barra de ação do celular e WhatsApp flutuante do desktop (que sai da frente do "Voltar ao topo") |
+| `tests/responsive.spec.ts` | De 360 a 1920 px (e 375 × 640 e 844 × 390), com e sem movimento reduzido: sem rolagem lateral e áreas de toque de 44 px |
 
 ## Onde editar o conteúdo
 
@@ -91,7 +100,9 @@ Quase tudo o que aparece no site está em [src/content/site.ts](src/content/site
 
 - **Dados do restaurante**: nome, endereço, telefone, WhatsApp, Instagram, cardápio e horário.
 - **Horário**: em `restaurant.hours`, o texto exibido fica em `label` e `range`; o selo "Aberto agora" usa
-  `opensAt` e `closesAt` (formato `"11:00"`, horário de São Paulo). Ao mudar o horário, atualize os quatro campos.
+  `opensAt` e `closesAt` (formato `"11:00"`, horário de São Paulo). Ao mudar o horário, atualize os quatro campos
+  e também a quinta cópia: `opens` e `closes` nos dados estruturados (JSON-LD) do `index.html`, que os
+  buscadores leem.
 - **Gastronomia**: os três cartões. Os textos são genéricos e devem ser revisados.
 - **Cardápio próprio**: a lista `menuCategories` fica vazia por enquanto. Ao preenchê-la, o site exibe o cardápio direto na página, abaixo dos cartões de gastronomia. O link do cardápio japonês continua no cartão.
 - **Avaliações**: a lista `reviews`. Inclua somente avaliações reais, verificadas e com fonte. Enquanto estiver vazia, a seção mostra um convite para avaliar.

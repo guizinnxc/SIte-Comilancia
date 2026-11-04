@@ -76,6 +76,8 @@ Escolha: **A**, decidida pelo assistente (o dono delegou o "como"). Entrega o ef
   Windows sem saber e quer ver o site "vivo". Por isso, com movimento reduzido, **continuam ligados os efeitos
   que só se movem enquanto a pessoa rola**, com amplitude menor (metade): parallax, cortina da foto da História,
   recolhimento do vídeo do Hero, barra de progresso, letreiro (que então só anda com a rolagem, nunca sozinho).
+  No letreiro, "metade" quer dizer ~0,3 px por px rolado (seção 3); a barra de progresso continua inteira,
+  porque só indica a posição na página.
   **Desligam-se** os movimentos que andam sozinhos ou têm maior risco de enjoo: rolagem horizontal fixada da
   Gastronomia (vira o carrossel com setas, ver item 5), inclinação 3D e foto seguindo o cursor, cursor-etiqueta,
   ponto pulsante do selo, contagem do "1991" (mostra direto), entradas com deslocamento (viram fade ≤ 400 ms).
@@ -103,9 +105,11 @@ Escolha: **A**, decidida pelo assistente (o dono delegou o "como"). Entrega o ef
   máscara (`overflow: hidden`), em sequência. Eyebrow e subtítulo com fade.
 - **Recolhimento ao rolar (desktop e celular):** o Hero vira uma seção de ~170 svh com o conteúdo em
   `position: sticky; top: 0; height: 100svh`. Conforme o progresso de rolagem do Hero vai de 0 a 1:
-  o bloco do vídeo diminui (`scale` 1 → ~0,86), ganha cantos arredondados (0 → 28 px) e escurece um pouco;
-  o texto sobe e some. A seção seguinte encosta logo depois. Com movimento reduzido: sem recolhimento,
-  Hero de 100 svh como hoje.
+  o bloco do vídeo diminui (`scale` 1 → ~0,86), ganha cantos arredondados (0 → 28 px) e escurece um pouco
+  (sombra de até ~0,15); o texto sobe e some, e a sobreposição escura que dava legibilidade a ele sai junto,
+  então o vídeo clareia dentro da moldura. A seção seguinte encosta logo depois. Com movimento reduzido
+  (meio-termo da seção 1): o Hero continua com ~170 svh e o recolhimento acontece com metade da amplitude
+  (`scale` 1 → ~0,93, cantos 0 → 14 px).
 - **Selo de funcionamento** abaixo dos botões: "Aberto agora · até 16h" (ponto verde pulsando) ou
   "Fechado agora · abre às 11h". Calculado no fuso `America/Sao_Paulo` a partir de `restaurant.hours`
   (passar a ter `opensAt: "11:00"` e `closesAt: "16:00"` em `site.ts`, mantendo `label`/`range`). Função pura
@@ -120,7 +124,9 @@ Faixa preta com texto grande em Cormorant itálico, rolando na horizontal sem fi
 "Buffet a quilo ✦ Culinária japonesa ✦ Sobremesas ✦ Desde 1991 ✦ Miguel Pereira ✦". A velocidade acelera
 com a velocidade de rolagem da página (`useVelocity` + `useSpring`) e o sentido acompanha a rolagem.
 `aria-hidden="true"` (informação repetida). Movimento reduzido: a faixa não anda sozinha; só se desloca
-enquanto a pessoa rola (deslocamento ligado ao progresso de rolagem, amplitude 0,5).
+enquanto a pessoa rola, a ~0,3 px por px rolado (cerca de metade do ritmo do modo completo). O deslocamento é
+medido em px de rolagem, não em % do trilho: o trilho tem perto de 10 mil px, e uma fração dele daria
+várias vezes o ritmo do modo completo.
 
 ### 4. Nossa História
 
@@ -154,8 +160,8 @@ enquanto a pessoa rola (deslocamento ligado ao progresso de rolagem, amplitude 0
 ### 6. Galeria
 
 Mantém a lógica atual (filtros, revelação, lightbox, testes). Acrescenta:
-- Parallax interno leve na camada da imagem (±5%, só desktop, só sem movimento reduzido), sem tocar no
-  `transform` do `li` (os testes medem esse `transform`).
+- Parallax interno leve na camada da imagem (±5%, só desktop; com movimento reduzido, ±2,5%, pela seção 1),
+  sem tocar no `transform` do `li` (os testes medem esse `transform`).
 - Legenda que sobe do rodapé da foto no hover/foco, e um cursor-etiqueta "Ver" que segue o mouse sobre a
   grade (desktop, `pointer: fine`). O botão de cada foto continua acessível como hoje.
 
@@ -184,7 +190,7 @@ Sem avaliações reais ainda, a seção deixa de parecer "em construção":
 
 - Links do menu desktop: 12 px, `tracking` 0,14em (hoje 11 px). Botão "Fale conosco" com ícone de WhatsApp.
 - Barra de progresso de leitura dourada (2 px) no topo do cabeçalho, ligada ao progresso de rolagem da página
-  (`scaleX`). Movimento reduzido: oculta.
+  (`scaleX`). Movimento reduzido: continua visível e inteira (seção 1), porque só se move com a rolagem da pessoa.
 - Títulos de seção (`SectionHeading`) com revelação por linha mascarada, igual ao Hero.
 
 ### 9b. Textos que mudam (lista fechada)
@@ -234,3 +240,22 @@ Em todas: `scrollWidth === innerWidth` (sem rolagem lateral), nada cortado, text
 - Organização interna de componentes/hooks novos (ex.: `useHeroScroll`, `Marquee`, `MobileActionBar`).
 - Ajustes de enquadramento (`object-position`) que valorizem os pratos em cada formato.
 - Atualizar `README.md` e `docs/videos.md` com o novo comportamento.
+
+## Decisões durante a execução
+
+Ajustes decididos na implementação e nas revisões. Os quatro primeiros vêm do meio-termo da seção 1, que veio
+depois das seções 2 a 9 e prevalece sobre elas.
+
+- **Hero com movimento reduzido (seção 2):** continua com ~170 svh e recolhimento com metade da amplitude,
+  em vez de 100 svh sem recolhimento.
+- **Barra de progresso (seções 1 e 9):** continua visível e inteira com movimento reduzido, em vez de oculta.
+- **Letreiro com movimento reduzido (seção 3):** ~0,3 px por px rolado. A primeira versão, −25% do trilho,
+  dava ~2,4 px por px, de 4 a 7 vezes o modo completo.
+- **Parallax da galeria (seção 6):** com movimento reduzido fica com metade da amplitude (±2,5%), em vez de
+  desligado.
+- **Escurecimento do Hero (seção 2):** com o texto já fora, a moldura chegava a ~25% do brilho do vídeo. Agora
+  a sobreposição de legibilidade sai junto com o texto e a sombra do recolhimento vai só até ~0,15.
+- **Ajustes de acabamento:** foco pelo teclado no texto do Hero leva ao topo do Hero, onde ele aparece
+  inteiro; o indicador de rolagem some em telas com até 500 px de altura (celular deitado), onde cortava o
+  selo; o WhatsApp flutuante some na faixa final do rodapé, onde cobria o "Voltar ao topo"; o vídeo do Hero
+  só começa depois de o site saber que o Hero está na tela.
