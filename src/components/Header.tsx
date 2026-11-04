@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useScroll } from "framer-motion";
 import { navigation, restaurant } from "../content/site";
 import { EASE } from "../lib/motion";
 import { trapTab } from "../lib/trapTab";
 import { useMediaQuery } from "../lib/useMediaQuery";
+import { useMotionLevel } from "../lib/useMotionLevel";
 import { CloseIcon, InstagramIcon, MenuIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "./Icons";
 import { Logo } from "./ui";
 
@@ -52,7 +53,10 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState(FIRST_SECTION);
-  const reduce = useReducedMotion();
+  const { level } = useMotionLevel();
+  const reduce = level === "reduced";
+  // Progresso de leitura da página inteira (0 no topo, 1 no fim).
+  const { scrollYProgress } = useScroll();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -95,6 +99,8 @@ export function Header() {
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Outros elementos fixos (barra de ação do celular) escondem-se enquanto o menu estiver aberto.
+    document.documentElement.dataset.menuOpen = "true";
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -108,6 +114,7 @@ export function Header() {
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      delete document.documentElement.dataset.menuOpen;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [menuOpen]);
@@ -158,6 +165,14 @@ export function Header() {
           }`}
         />
 
+        {/* Barra de progresso de leitura: só se move com a rolagem da pessoa, por isso fica também com movimento reduzido. */}
+        <motion.div
+          aria-hidden="true"
+          data-testid="scroll-progress"
+          style={{ scaleX: scrollYProgress }}
+          className="absolute inset-x-0 top-0 h-0.5 origin-left bg-gold"
+        />
+
         <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 md:px-10 lg:px-12">
           <Logo
             compact={solid}
@@ -177,7 +192,7 @@ export function Header() {
                   href={item.href}
                   onClick={() => selectSection(id)}
                   aria-current={isActive ? "true" : undefined}
-                  className={`relative py-2 text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-500 hover:text-gold after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold after:transition-transform after:duration-500 after:ease-editorial ${
+                  className={`relative py-2 text-[12px] font-medium uppercase tracking-[0.14em] transition-colors duration-500 hover:text-gold after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold after:transition-transform after:duration-500 after:ease-editorial ${
                     isActive ? "text-gold after:scale-x-100" : "text-cream/80 after:scale-x-0 hover:after:scale-x-100"
                   }`}
                 >
@@ -193,8 +208,9 @@ export function Header() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Fale conosco pelo WhatsApp"
-              className="hidden bg-gold px-5 py-3 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-500 ease-editorial hover:bg-champagne xl:inline-flex"
+              className="hidden items-center gap-2.5 bg-gold px-5 py-3 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-500 ease-editorial hover:bg-champagne xl:inline-flex"
             >
+              <WhatsAppIcon width={16} height={16} />
               Fale conosco
             </a>
             <button
@@ -223,7 +239,7 @@ export function Header() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: EASE }}
+            transition={{ duration: reduce ? 0.4 : 0.5, ease: EASE }}
             className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink px-6 pb-10 pt-32 text-cream xl:hidden"
           >
             <nav aria-label="Menu mobile">
@@ -234,9 +250,14 @@ export function Header() {
                   return (
                     <motion.li
                       key={item.href}
-                      initial={reduce ? false : { opacity: 0, y: 24 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.12 + index * 0.06, duration: 0.7, ease: EASE }}
+                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      // Com movimento reduzido: só fade, sem escalonamento, tudo dentro de 400 ms.
+                      transition={
+                        reduce
+                          ? { duration: 0.4, ease: EASE }
+                          : { delay: 0.12 + index * 0.06, duration: 0.7, ease: EASE }
+                      }
                       className="border-b border-gold/15"
                     >
                       <a
