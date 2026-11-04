@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openSite } from "./helpers";
+import { openSite, scrollToSection } from "./helpers";
 
 const video = (page: Page) => page.locator("#inicio video");
 const toggle = (page: Page) => page.getByTestId("video-toggle");
@@ -68,6 +68,16 @@ test("pausa funciona sem localStorage", async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSite(page);
+  // Confirma que o bloqueio vale de fato: qualquer acesso ao localStorage lança erro.
+  const storageThrows = await page.evaluate(() => {
+    try {
+      void window.localStorage;
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(storageThrows).toBe(true);
   await expect(toggle(page)).toHaveAttribute("aria-label", "Pausar vídeo");
   await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-label", "Reproduzir vídeo");
@@ -140,4 +150,34 @@ test.describe("links diretos com o Hero mais alto", () => {
       await expect(activeLink(page)).toHaveAttribute("href", hash);
     });
   }
+});
+
+test.describe("vídeo fora da tela", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "no-preference" } });
+
+  test("pausa com o Hero fora da tela e retoma ao voltar", async ({ page }) => {
+    await openSite(page);
+    await expect.poll(() => isPaused(page), { timeout: 8000 }).toBe(false);
+
+    await scrollToSection(page, "gastronomia");
+    await expect.poll(() => isPaused(page)).toBe(true);
+    // A pausa automática não muda o botão: a escolha da pessoa continua sendo "tocando".
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Pausar vídeo");
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(() => isPaused(page)).toBe(false);
+  });
+
+  test("não retoma ao voltar se a pessoa pausou", async ({ page }) => {
+    await openSite(page);
+    await toggle(page).click();
+    await expect.poll(() => isPaused(page)).toBe(true);
+
+    await scrollToSection(page, "gastronomia");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(800);
+    expect(await isPaused(page)).toBe(true);
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Reproduzir vídeo");
+  });
 });

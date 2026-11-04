@@ -105,6 +105,31 @@ test.describe("gastronomia com movimento reduzido", () => {
     await page.getByRole("button", { name: "Próximo prato" }).click();
     await expect.poll(() => track(page).evaluate((element) => element.scrollLeft)).toBeGreaterThan(before);
   });
+
+  test("setas nas pontas ficam desativadas sem perder o foco", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    await scrollToSection(page, "gastronomia");
+    const previous = page.getByRole("button", { name: "Prato anterior" });
+    const next = page.getByRole("button", { name: "Próximo prato" });
+    await expect(previous).toHaveAttribute("aria-disabled", "true");
+    await expect(next).not.toHaveAttribute("aria-disabled", "true");
+
+    // Teclado: Enter até o fim do carrossel; o foco continua na seta, mesmo quando ela desativa.
+    await next.focus();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
+    }
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+    await expect(next).toBeFocused();
+
+    // Acionar a seta desativada não mexe no carrossel.
+    const end = await track(page).evaluate((element) => element.scrollLeft);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    expect(await track(page).evaluate((element) => element.scrollLeft)).toBe(end);
+  });
 });
 
 test("celular: carrossel com snap e três cartões alcançáveis", async ({ page }) => {

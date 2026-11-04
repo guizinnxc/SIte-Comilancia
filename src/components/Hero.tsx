@@ -41,6 +41,20 @@ export function Hero() {
   const [blocked, setBlocked] = useState(false);
   const [paused, setPaused] = useVideoPause();
   const showPlay = paused || blocked;
+  // Com o Hero inteiro fora da tela, o vídeo para (bateria no celular) e volta ao reaparecer.
+  // É uma pausa só do site: não muda o botão nem a escolha guardada da pessoa.
+  const [offscreen, setOffscreen] = useState(false);
+
+  useEffect(() => {
+    const section = ref.current;
+    if (!section || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      const latest = entries[entries.length - 1];
+      if (latest) setOffscreen(!latest.isIntersecting);
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
 
   const play = useCallback(() => {
     const video = videoRef.current;
@@ -56,9 +70,9 @@ export function Hero() {
 
   useEffect(() => {
     if (failed) return;
-    if (paused) videoRef.current?.pause();
+    if (paused || offscreen) videoRef.current?.pause();
     else play();
-  }, [paused, src, failed, play]);
+  }, [paused, offscreen, src, failed, play]);
 
   const toggleVideo = () => {
     if (showPlay) {

@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { motion, useAnimationFrame, useMotionValue, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { motion, useInView, useMotionValue, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
 import { restaurant } from "../content/site";
 import { useMotionLevel } from "../lib/useMotionLevel";
 
@@ -39,16 +39,30 @@ export function Marquee() {
   const direcao = useRef(-1);
   const { scrollY } = useScroll();
   const velocidade = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
-  useAnimationFrame((_, delta) => {
-    if (reduced) return;
-    const atual = velocidade.get();
-    if (atual > 20) direcao.current = -1;
-    else if (atual < -20) direcao.current = 1;
-    // Em repouso anda no ritmo base; a 1000 px/s de rolagem chega a 5x.
-    const impulso = 1 + Math.min(Math.abs(atual) / 250, 4);
-    const proximo = posicao.get() + direcao.current * PORCENTAGEM_POR_SEGUNDO * impulso * (delta / 1000);
-    posicao.set(((((proximo + 50) % 50) + 50) % 50) - 50);
-  });
+  // O laço de quadros só existe com a faixa na tela e com movimento completo: fora disso, nada roda à toa.
+  const visivel = useInView(faixa);
+  const anda = visivel && !reduced;
+
+  useEffect(() => {
+    if (!anda) return;
+    let quadro = 0;
+    let anterior: number | null = null;
+    const passo = (agora: number) => {
+      // Limite de 40 ms por quadro: ao voltar de uma aba escondida, o letreiro não dá um salto.
+      const delta = anterior === null ? 0 : Math.min(agora - anterior, 40);
+      anterior = agora;
+      const atual = velocidade.get();
+      if (atual > 20) direcao.current = -1;
+      else if (atual < -20) direcao.current = 1;
+      // Em repouso anda no ritmo base; a 1000 px/s de rolagem chega a 5x.
+      const impulso = 1 + Math.min(Math.abs(atual) / 250, 4);
+      const proximo = posicao.get() + direcao.current * PORCENTAGEM_POR_SEGUNDO * impulso * (delta / 1000);
+      posicao.set(((((proximo + 50) % 50) + 50) % 50) - 50);
+      quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [anda, posicao, velocidade]);
   const xAutomatico = useTransform(posicao, (valor) => `${valor}%`);
 
   // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa.

@@ -27,3 +27,17 @@ test("Sacramento não é mais carregada nem usada", async ({ page }) => {
   expect(html).not.toContain("Sacramento");
   expect(await page.locator(".font-script").count()).toBe(0);
 });
+
+test("movimento reduzido ligado com a página aberta passa a valer na hora", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  // Movimento completo no desktop: trilho fixado, sem setas.
+  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(1);
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(0);
+});

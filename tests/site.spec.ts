@@ -172,6 +172,7 @@ test.describe("movimento reduzido", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openGallery(page);
     await expect(page.locator("#inicio video")).toHaveCount(1);
+    await expect(page.getByTestId("video-toggle")).toBeVisible();
 
     const { frames } = await sampleFilter(page, "Buffet", "couve-linguica-carne");
     expect(Math.max(...frames.map((frame) => frame.scale))).toBe(0);

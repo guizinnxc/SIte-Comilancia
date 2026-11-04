@@ -31,6 +31,36 @@ test.describe("conversão no celular", () => {
     await expect(page.getByTestId("mobile-action-bar")).toBeHidden();
   });
 
+  test("WhatsApp flutuante não aparece no celular", async ({ page }) => {
+    await openSite(page);
+    await scrollToSection(page, "historia");
+    await expect(page.getByTestId("mobile-action-bar")).toBeVisible();
+    await expect(page.getByTestId("floating-whatsapp")).toBeHidden();
+  });
+
+  test("barra não recebe toque nem foco enquanto sai", async ({ page }) => {
+    await openSite(page);
+    await scrollToSection(page, "historia");
+    await expect(page.getByTestId("mobile-action-bar")).toBeVisible();
+
+    // Acompanha a barra a cada quadro, da rolagem até ela sair do DOM, e anota como estava durante a saída.
+    const seen = await page.evaluate(async () => {
+      const states = new Set<string>();
+      document.getElementById("contato")!.scrollIntoView({ behavior: "instant" });
+      const start = performance.now();
+      while (performance.now() - start < 3000) {
+        const bar = document.querySelector<HTMLElement>('[data-testid="mobile-action-bar"]');
+        if (!bar) break;
+        states.add(`${bar.inert}:${getComputedStyle(bar).pointerEvents}`);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return [...states];
+    });
+    // Antes da saída começar a barra é interativa; durante a saída, não.
+    expect(seen).toContain("true:none");
+    await expect(page.getByTestId("mobile-action-bar")).toHaveCount(0);
+  });
+
   test("barra some com o menu aberto", async ({ page }) => {
     await openSite(page);
     await scrollToSection(page, "historia");
@@ -82,5 +112,27 @@ test.describe("conversão no desktop", () => {
     await expect(floating).toHaveAttribute("href", /wa\.me/);
     await expect(floating).toHaveAttribute("aria-label", "Fale conosco pelo WhatsApp");
     await expect(page.getByTestId("mobile-action-bar")).toBeHidden();
+  });
+
+  test("rótulo do WhatsApp flutuante abre com recorte, sem mudar a largura", async ({ page }) => {
+    await openSite(page);
+    await scrollToSection(page, "historia");
+    const floating = page.getByTestId("floating-whatsapp");
+    await expect(floating).toBeVisible();
+    await page.waitForTimeout(500);
+
+    const read = () =>
+      floating.evaluate((element) => ({
+        clip: getComputedStyle(element).clipPath,
+        width: element.getBoundingClientRect().width,
+      }));
+    const closed = await read();
+    // Fechado: só o círculo do ícone (56 px) fica à mostra.
+    expect(closed.clip).toMatch(/^inset\(0px 0px 0px (calc|\d)/);
+
+    // O ponto do hover é o círculo do ícone, à direita: o resto do botão está recortado e não recebe o mouse.
+    await floating.hover({ position: { x: closed.width - 28, y: 28 } });
+    await expect.poll(async () => (await read()).clip).toMatch(/^inset\(0px round/);
+    expect((await read()).width).toBe(closed.width);
   });
 });

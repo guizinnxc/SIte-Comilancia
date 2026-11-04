@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openSite } from "./helpers";
+import { openSite, scrollToSection } from "./helpers";
 
 /* Fator horizontal da transformação (matrix(a, b, c, d, tx, ty)) de um elemento. */
 const readScaleX = (page: import("@playwright/test").Page) =>
@@ -41,6 +41,18 @@ test.describe("cabeçalho", () => {
 
     await page.getByRole("button", { name: "Fechar menu" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-menu-open", /.*/);
+  });
+
+  test("destaque do menu com o Hero alto e a Gastronomia fixada", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    const active = page.locator('nav[aria-label="Principal"] a[aria-current="true"]');
+
+    await scrollToSection(page, "galeria");
+    await expect(active).toHaveAttribute("href", "#galeria");
+
+    await scrollToSection(page, "gastronomia");
+    await expect(active).toHaveAttribute("href", "#gastronomia");
   });
 
   test("links do menu com 12px", async ({ page }) => {

@@ -44,6 +44,15 @@ test.describe("movimento completo", () => {
     expect(depois).not.toBe(antes);
   });
 
+  test("letreiro fora da tela não anda", async ({ page }) => {
+    await openSite(page);
+    // No topo da página o Hero ocupa a tela inteira e o letreiro está abaixo dela.
+    await expect(page.getByTestId("marquee")).not.toBeInViewport();
+    const antes = await readTransform(page);
+    await page.waitForTimeout(600);
+    expect(await readTransform(page)).toBe(antes);
+  });
+
   test("cortina revela a foto da História", async ({ page }) => {
     await openSite(page);
     await expect(page.getByTestId("story-photo")).toHaveCSS("clip-path", /inset\(/);

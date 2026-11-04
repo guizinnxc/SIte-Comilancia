@@ -235,7 +235,9 @@ function GastronomyCarousel({ items, wide, reduced }: { items: GastronomyItem[];
     const gap = (card: HTMLElement) => Math.abs(card.offsetLeft - margin - track.scrollLeft);
     const nearest = cards.reduce((best, card, index) => (gap(card) < gap(cards[best]!) ? index : best), 0);
     setActive(atEnd ? cards.length - 1 : nearest);
-    setEdges({ start: track.scrollLeft <= 1, end: atEnd });
+    // Mesmo estado de antes: devolve o objeto anterior, e o React não redesenha a cada quadro da rolagem.
+    const start = track.scrollLeft <= 1;
+    setEdges((previous) => (previous.start === start && previous.end === atEnd ? previous : { start, end: atEnd }));
   }, []);
 
   useEffect(() => {
@@ -334,13 +336,15 @@ function CarouselArrow({
   onClick: () => void;
   back?: boolean;
 }) {
+  // aria-disabled no lugar de disabled: a seta continua focável, então o foco do teclado não cai no <body>
+  // quando o carrossel chega à ponta; o clique é ignorado.
   return (
     <button
       type="button"
       aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex h-11 w-11 items-center justify-center border border-gold/40 text-gold transition-colors duration-500 hover:border-gold hover:text-champagne disabled:cursor-default disabled:border-cream/15 disabled:text-cream/30"
+      aria-disabled={disabled}
+      onClick={disabled ? undefined : onClick}
+      className="flex h-11 w-11 items-center justify-center border border-gold/40 text-gold transition-colors duration-500 hover:border-gold hover:text-champagne aria-disabled:cursor-default aria-disabled:border-cream/15 aria-disabled:text-cream/30"
     >
       <ArrowIcon className={back ? "rotate-180" : undefined} />
     </button>
