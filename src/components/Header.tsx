@@ -165,15 +165,13 @@ export function Header() {
           }`}
         />
 
-        {/* Barra de progresso de leitura: com movimento reduzido, não aparece. */}
-        {!reduce && (
-          <motion.div
-            aria-hidden="true"
-            data-testid="scroll-progress"
-            style={{ scaleX: scrollYProgress }}
-            className="absolute inset-x-0 top-0 h-0.5 origin-left bg-gold"
-          />
-        )}
+        {/* Barra de progresso de leitura: só se move com a rolagem da pessoa, por isso fica também com movimento reduzido. */}
+        <motion.div
+          aria-hidden="true"
+          data-testid="scroll-progress"
+          style={{ scaleX: scrollYProgress }}
+          className="absolute inset-x-0 top-0 h-0.5 origin-left bg-gold"
+        />
 
         <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 md:px-10 lg:px-12">
           <Logo
@@ -241,7 +239,7 @@ export function Header() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: EASE }}
+            transition={{ duration: reduce ? 0.4 : 0.5, ease: EASE }}
             className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink px-6 pb-10 pt-32 text-cream xl:hidden"
           >
             <nav aria-label="Menu mobile">
@@ -254,7 +252,12 @@ export function Header() {
                       key={item.href}
                       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
                       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                      transition={{ delay: 0.12 + index * 0.06, duration: 0.7, ease: EASE }}
+                      // Com movimento reduzido: só fade, sem escalonamento, tudo dentro de 400 ms.
+                      transition={
+                        reduce
+                          ? { duration: 0.4, ease: EASE }
+                          : { delay: 0.12 + index * 0.06, duration: 0.7, ease: EASE }
+                      }
                       className="border-b border-gold/15"
                     >
                       <a

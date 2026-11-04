@@ -19,6 +19,18 @@ test.describe("cabeçalho", () => {
     await expect.poll(() => readScaleX(page)).toBeGreaterThan(0.95);
   });
 
+  test("barra de progresso continua com movimento reduzido", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await openSite(page);
+    await expect(page.getByTestId("scroll-progress")).toHaveCount(1);
+    await expect.poll(() => readScaleX(page)).toBeLessThan(0.05);
+
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await expect.poll(() => readScaleX(page)).toBeGreaterThan(0.95);
+    await context.close();
+  });
+
   test("menu do celular marca o html", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openSite(page);
@@ -50,8 +62,20 @@ test.describe("localização", () => {
     await expect(placeholder).toBeVisible();
     await expect(placeholder).toContainText("Carregando mapa…");
 
-    const className = (await page.locator("#contato iframe").getAttribute("class")) ?? "";
-    expect(className).not.toContain("grayscale");
+    const iframe = page.locator("#contato iframe");
+    await expect(iframe).toHaveCSS("filter", /saturate\(0\.85\)/);
+    expect((await iframe.getAttribute("class")) ?? "").not.toContain("grayscale");
+  });
+
+  test("placeholder do mapa some quando o mapa carrega", async ({ page }) => {
+    await page.route(/google\.com\/maps/, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<html></html>" }),
+    );
+    await openSite(page);
+    await page.locator("#contato").scrollIntoViewIfNeeded();
+
+    await expect(page.getByTestId("map-placeholder")).toHaveCount(0);
+    await expect(page.locator("#contato iframe")).toHaveCSS("filter", /saturate\(0\.85\)/);
   });
 
   test("selo de funcionamento na Localização", async ({ page }) => {
