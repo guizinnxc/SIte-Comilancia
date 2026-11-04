@@ -17,8 +17,8 @@ export interface GastronomyItem {
   image: ImageRef | null;
   // Posição do enquadramento da fotografia (object-position), para valorizar o prato.
   imagePosition?: string;
-  // Link de cardápio específico desta categoria. Só a gastronomia japonesa tem cardápio próprio.
-  menuLink?: { label: string; href: string };
+  // Chamada do cartão: âncora no próprio site ou link oficial externo (abre em nova aba).
+  cta: { label: string; href: string; external?: boolean };
 }
 
 export type GalleryCategory = "ambiente" | "buffet" | "japonesa" | "sobremesas";
