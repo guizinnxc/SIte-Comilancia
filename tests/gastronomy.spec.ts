@@ -133,19 +133,35 @@ test("cabeçalho da Gastronomia centralizado; os outros continuam à esquerda", 
   await expect(page.locator("#galeria h2")).not.toHaveCSS("text-align", "center");
 });
 
-test("tablet: dois em cima e o terceiro centralizado embaixo", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await openSite(page);
-  await scrollToSection(page, "gastronomia");
-  await settled(page);
+// Tablet: duas colunas. O cartão nunca passa de 23 rem (368 px), a largura dos cartões do desktop: a 1000 px os dois
+// de cima ficam juntos no centro, do tamanho do desktop, e o terceiro embaixo.
+for (const size of [
+  { width: 768, height: 1024 },
+  { width: 1000, height: 800 },
+]) {
+  test(`tablet ${size.width}×${size.height}: dois em cima e o terceiro centralizado embaixo, sem passar do cartão do desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openSite(page);
+    await scrollToSection(page, "gastronomia");
+    await settled(page);
 
-  const [first, second, third] = (await boxes(cards(page))) as [Box, Box, Box];
-  expect(Math.abs(first.top - second.top)).toBeLessThan(1);
-  expect(third.top).toBeGreaterThan(first.bottom);
-  expect(Math.abs((third.left + third.right) / 2 - (await clientWidth(page)) / 2)).toBeLessThanOrEqual(2);
-  expect(Math.abs(third.width - first.width)).toBeLessThanOrEqual(1);
-  expect(await noHorizontalOverflow(page)).toBe(true);
-});
+    const cardBoxes = await boxes(cards(page));
+    expect(cardBoxes).toHaveLength(3);
+    const [first, second, third] = cardBoxes as [Box, Box, Box];
+    const width = await clientWidth(page);
+    expect(Math.abs(first.top - second.top)).toBeLessThan(1);
+    expect(second.left).toBeGreaterThan(first.right);
+    expect(third.top).toBeGreaterThan(first.bottom);
+    // A linha de cima e o terceiro cartão ficam, cada um, no centro da página.
+    expect(Math.abs((first.left + second.right) / 2 - width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs((third.left + third.right) / 2 - width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(third.width - first.width)).toBeLessThanOrEqual(1);
+    for (const box of cardBoxes) expect(box.width).toBeLessThanOrEqual(369);
+    expect(await noHorizontalOverflow(page)).toBe(true);
+  });
+}
 
 test("celular: uma coluna centralizada com fotos mais baixas", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

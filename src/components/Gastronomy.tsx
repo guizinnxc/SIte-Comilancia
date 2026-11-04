@@ -53,6 +53,8 @@ export function Gastronomy() {
  * Cartão do prato. Os cartões entram em sequência, e o CTA fica na base para alinhar a linha de três.
  * Larguras: uma coluna até 639 px; duas de 640 a 1023 px (espaço de 2 rem) e três a partir de 1024 px (2,5 rem).
  * O calc() desconta o espaço entre os cartões: a linha fecha certinho e o terceiro do tablet sobra centralizado.
+ * De 640 px para cima nenhum cartão passa de 23 rem, a largura do cartão no desktop: com duas colunas largas
+ * (tablet deitado), a linha de cima fica junta no centro em vez de abrir as fotos além das do desktop.
  */
 function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }) {
   const externalProps = item.cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {};
@@ -60,7 +62,7 @@ function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }
     <Reveal
       delay={index * 0.12}
       distance={20}
-      className="w-full max-w-[28rem] sm:w-[calc((100%_-_2rem)/2)] sm:max-w-none lg:w-[calc((100%_-_5rem)/3)]"
+      className="w-full max-w-[28rem] sm:w-[calc((100%_-_2rem)/2)] sm:max-w-[23rem] lg:w-[calc((100%_-_5rem)/3)]"
     >
       <article data-testid="gastronomy-card" className="group flex h-full flex-col">
         {item.image && <GastronomyPhoto image={item.image} position={item.imagePosition} />}
