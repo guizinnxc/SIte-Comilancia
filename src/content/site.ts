@@ -40,6 +40,9 @@ export const restaurant = {
   hours: {
     label: "Funcionamos todos os dias",
     range: "11h às 16h",
+    // Base do selo "Aberto agora" (horário de São Paulo).
+    opensAt: "11:00",
+    closesAt: "16:00",
   },
 } as const;
 

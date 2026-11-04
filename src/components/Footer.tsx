@@ -14,7 +14,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl gap-14 px-6 py-20 md:grid-cols-2 md:px-10 lg:grid-cols-12 lg:px-12">
         <div className="lg:col-span-4">
           <Logo />
-          <p className="mt-8 max-w-xs font-script text-3xl leading-snug text-gold">{restaurant.tagline}</p>
+          <p className="mt-8 max-w-xs font-serif italic text-2xl leading-snug text-gold">{restaurant.tagline}</p>
         </div>
 
         <nav aria-label="Rodapé" className="lg:col-span-2">

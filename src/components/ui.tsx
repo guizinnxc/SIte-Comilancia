@@ -1,9 +1,11 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import type { Variants } from "framer-motion";
 import { restaurant } from "../content/site";
 import { logo } from "../content/images";
 import { EASE } from "../lib/motion";
+import { useMotionLevel } from "../lib/useMotionLevel";
 import { SafeImage } from "./SafeImage";
 import { ArrowIcon } from "./Icons";
 
@@ -95,6 +97,66 @@ export function Logo({
   );
 }
 
+/*
+ * Linhas reveladas por máscara: cada linha sobe de dentro de uma faixa que corta o excesso.
+ * Com movimento reduzido, só aparece em fade curto. O recuo inferior evita cortar as hastes de baixo das letras.
+ */
+export function MaskedLines({
+  lines,
+  as = "p",
+  className = "",
+  lineClassName = "",
+  delay = 0,
+  trigger = "mount",
+}: {
+  lines: ReactNode[];
+  as?: "h1" | "h2" | "p";
+  className?: string;
+  lineClassName?: string;
+  delay?: number;
+  trigger?: "mount" | "inView";
+}) {
+  const { level } = useMotionLevel();
+  const reduced = level === "reduced";
+  const Tag = as;
+  const variants: Variants = {
+    hidden: reduced ? { opacity: 0 } : { y: "110%" },
+    shown: reduced ? { opacity: 1 } : { y: 0 },
+  };
+  // Quem observa a entrada na tela é a faixa fixa: a linha escondida fica fora do corte e nunca seria "vista".
+  const triggerProps =
+    trigger === "inView"
+      ? { whileInView: "shown", viewport: { once: true, margin: "-80px" } }
+      : { animate: "shown" };
+
+  return (
+    <Tag className={className}>
+      {lines.map((line, index) => (
+        <Fragment key={index}>
+          {index > 0 && " "}
+          <motion.span
+            className={`block overflow-hidden pb-[0.12em] -mb-[0.12em] ${lineClassName}`}
+            initial="hidden"
+            {...triggerProps}
+          >
+            <motion.span
+              className="block"
+              variants={variants}
+              transition={
+                reduced
+                  ? { duration: 0.4, delay: delay + index * 0.08 }
+                  : { duration: 0.9, delay: delay + index * 0.08, ease: EASE }
+              }
+            >
+              {line}
+            </motion.span>
+          </motion.span>
+        </Fragment>
+      ))}
+    </Tag>
+  );
+}
+
 type Tone = "dark" | "light";
 
 /* Título de seção. "dark" é para fundos pretos; "light" para fundos champagne. */
@@ -120,13 +182,14 @@ export function SectionHeading({
         <span aria-hidden="true" className={`h-px w-10 ${light ? "bg-ink/40" : "bg-gold"}`} />
         {eyebrow}
       </p>
-      <h2
+      <MaskedLines
+        as="h2"
+        lines={[title]}
+        trigger="inView"
         className={`font-serif text-5xl font-medium leading-[1.02] md:text-6xl lg:text-7xl ${
           light ? "text-ink" : "text-cream"
         }`}
-      >
-        {title}
-      </h2>
+      />
     </div>
   );
 }

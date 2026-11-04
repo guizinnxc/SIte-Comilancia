@@ -18,7 +18,6 @@ export default {
       fontFamily: {
         serif: ['"Cormorant Garamond"', "Georgia", "serif"],
         sans: ['"Manrope"', "system-ui", "sans-serif"],
-        script: ['"Sacramento"', "cursive"],
       },
       letterSpacing: {
         eyebrow: "0.28em",
