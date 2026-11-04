@@ -4,40 +4,85 @@ O Hero escolhe um vídeo pela largura da tela. Os caminhos estão em `src/conten
 
 | Tela | Arquivo | Estado |
 | --- | --- | --- |
-| Desktop (768 px ou mais) | `comilancia-fundo-desktop.mp4` | Instalado: H.264, 960 × 540 (16:9), 6,1 s, 1,2 MB, sem áudio |
-| Celular (abaixo de 768 px) | `comilancia-fundo-celular.mp4` | Instalado: H.264, 540 × 960 (retrato), 6,1 s, 1,3 MB, sem áudio |
+| Desktop (768 px ou mais) | `comilancia-fundo-desktop.mp4` | Instalado: H.264, 960 × 540 (16:9), 5,3 s, 0,9 MB, sem áudio, loop sem emenda |
+| Celular (abaixo de 768 px) | `comilancia-fundo-celular.mp4` | Instalado: H.264, 540 × 960 (retrato), 5,3 s, 1,0 MB, sem áudio, loop sem emenda |
 
-Enquanto um arquivo não existir, ou com redução de movimento ativa no sistema, o Hero exibe a fotografia de capa `public/images/hero/cozido-carne-legumes.webp`, com o enquadramento definido em `src/components/Hero.tsx` (`COVER_POSITION`).
+Cada vídeo tem um pôster, o primeiro quadro do vídeo já regravado (`heroVideo.posterDesktop` e `heroVideo.posterMobile`):
 
-## Como adicionar os vídeos
+| Tela | Pôster |
+| --- | --- |
+| Desktop | `poster-desktop.webp` (960 × 540) |
+| Celular | `poster-celular.webp` (540 × 960) |
 
-1. Copie os dois arquivos para `public/videos/`, com exatamente esses nomes.
-2. Use H.264 (MP4), sem áudio (o Hero também usa `muted`), e tamanho razoável (cerca de 8 MB ou menos por arquivo). Sem som, use: `ffmpeg -i original.mp4 -an -c:v libx264 -crf 26 -preset slow -movflags +faststart comilancia-fundo-desktop.mp4`.
+O pôster serve de fundo enquanto o vídeo carrega, para o Hero não piscar. Os pôsteres ficam em `heroVideo`, fora de `images`, então não entram na regra "cada foto uma vez".
+
+## Movimento reduzido e falhas
+
+Política definida na spec do site cinematográfico (o componente `Hero` a implementará):
+
+- **Redução de movimento ativa no sistema:** o Hero não toca o vídeo e mostra o pôster parado.
+- **Reprodução automática bloqueada pelo navegador:** fica o pôster parado com o botão "Reproduzir vídeo".
+- **Erro ao carregar o vídeo:** a fotografia de reserva `public/images/hero/cozido-carne-legumes.webp` (`images.hero`) é exibida, com o enquadramento definido em `src/components/Hero.tsx` (`COVER_POSITION`).
+
+## Como os arquivos foram gerados
+
+Os originais (6,1 s) foram regravados com ffmpeg, com um crossfade de 0,8 s do início sobre o fim: o primeiro 0,8 s é cortado do começo e reaparece em fade no final, então o último quadro cai onde o primeiro começa e o loop não tem emenda. A saída tem cerca de 5,3 s, mesma resolução, sem áudio, `-movflags +faststart` e CRF 23. Cada arquivo fica em 3 MB ou menos.
+
+**Desktop** (`comilancia-fundo-desktop.mp4`), sem remoção de marca d'água:
+
+```bash
+ffmpeg -y -i original.mp4 -filter_complex "[0:v]split[a][b];[a]trim=start=0.8,setpts=PTS-STARTPTS[main];[b]trim=0:0.8,setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=0.8:offset=4.5,format=yuv420p[v]" -map "[v]" -an -c:v libx264 -crf 23 -preset slow -movflags +faststart comilancia-fundo-desktop.mp4
+```
+
+**Celular** (`comilancia-fundo-celular.mp4`), o mesmo pipeline com `delogo` entre o `xfade` e o `format`, que remove o ícone do Instagram (ver a seção "Marca d'água do Instagram"):
+
+```bash
+ffmpeg -y -i original-celular.mp4 -filter_complex "[0:v]split[a][b];[a]trim=start=0.8,setpts=PTS-STARTPTS[main];[b]trim=0:0.8,setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=0.8:offset=4.5,delogo=x=470:y=220:w=36:h=34,format=yuv420p[v]" -map "[v]" -an -c:v libx264 -crf 23 -preset slow -movflags +faststart comilancia-fundo-celular.mp4
+```
+
+Os pôsteres vêm do primeiro quadro do vídeo novo:
+
+```bash
+ffmpeg -y -i public/videos/comilancia-fundo-desktop.mp4 -frames:v 1 -c:v libwebp -quality 82 public/videos/poster-desktop.webp
+```
+
+(o mesmo para o de celular, gerando `poster-celular.webp`). Se trocar um vídeo, refaça o loop e o pôster correspondente.
+
+## Como adicionar ou trocar os vídeos
+
+1. Parta do vídeo original, H.264 (MP4), sem áudio, e gere o loop sem emenda com o comando do arquivo correspondente acima: o de desktop para `comilancia-fundo-desktop.mp4` e o de celular, com `delogo`, para `comilancia-fundo-celular.mp4`. Ajuste `offset` para `duração - 1,6`; se o novo vídeo tiver a marca d'água em outra posição, ajuste o `delogo` do celular.
+2. Copie os dois arquivos para `public/videos/`, com exatamente esses nomes, e gere os pôsteres.
 3. Desktop deve ser horizontal (16:9). O vídeo vertical não deve ser ampliado para preencher o desktop.
 4. Não use links temporários do Instagram.
 
-## Testes realizados
+## Marca d'água do Instagram
 
-Feitos no navegador de testes, em `npm run build` + `npm run preview` (porta 5183):
+Os vídeos de origem vieram com a marca d'água do Instagram. No vídeo de celular, o ícone (por volta de x 474–500, y 224–250 no quadro de 540 × 960) foi removido na regravação com o filtro `delogo=x=470:y=220:w=36:h=34`, aplicado depois do `xfade` e antes de `format=yuv420p`; o remendo fica quase imperceptível, inclusive sobre a comida. O pôster `poster-celular.webp` foi gerado já do vídeo novo, sem o ícone. No vídeo de desktop não há ícone.
 
-- **Build e tipos:** `tsc --noEmit` e `vite build` passam.
-- **Fallback sem arquivos:** o vídeo de desktop e o de celular não existem; o Hero mostra a capa com o enquadramento correto, sem erro de layout e sem overflow horizontal (375 px e 1024 px).
-- **Redução de movimento ativa:** o Hero mostra a capa, sem vídeo, em desktop e celular.
-- **Seleção por tela:** em desktop, só `comilancia-fundo-desktop.mp4` é solicitado; em celular, só `comilancia-fundo-celular.mp4`.
-- **Reprodução (teste com arquivo provisório):** com redução de movimento emulada como "sem preferência" somente no navegador de testes, um arquivo provisório de 720 × 1280 foi tocado com `autoplay`, `muted`, `loop` e `playsinline`; o tempo de reprodução avançou e o vídeo não pausou.
-- **Captura visual:** o Hero foi visto em desktop (800 × 600) e celular (375 × 812). O texto, os botões, o menu e o horário ficaram legíveis, sem sobreposição com o logotipo.
+Ainda restam, no vídeo de celular, o texto "@restaurantecomilancia" e a linha de crédito da música, que aparecem a partir de cerca de 1 s, abaixo do ícone (x 356–506, y 262–304). Um `delogo` nessa área deixou faixas borradas sobre a comida, pior que o texto, então não foi aplicado.
+
+## Verificado nos arquivos atuais
+
+- **Formato:** `ffprobe` confirma 960 × 540 e 540 × 960, 5,3 s (159 quadros), sem áudio, abaixo de 3 MB cada.
+- **Loop sem emenda:** o primeiro e o último quadro de cada vídeo foram comparados lado a lado e coincidem.
+- **Servidor:** `tests/assets.spec.ts` confirma que os dois vídeos (`video/mp4`) e os dois pôsteres (`image/webp`) são servidos e que os vídeos têm no máximo 3 MB.
+
+## Histórico (arquivos e Hero anteriores)
+
+Os testes de navegador abaixo foram feitos antes da regravação com crossfade, com o Hero anterior e, em parte, com um arquivo provisório. Valem como registro, não descrevem os arquivos atuais. O Hero será refeito em outra etapa do redesenho.
+
+- Fallback sem arquivos, redução de movimento e seleção do vídeo por largura de tela funcionavam no Hero anterior (`npm run build` + `npm run preview`).
+- A reprodução com `autoplay`, `muted`, `loop` e `playsinline` foi testada com um arquivo provisório de 720 × 1280 e com os vídeos anteriores, em desktop e celular, no navegador de testes.
+- O contraste do título sobre as áreas claras do vídeo de desktop ficou um pouco baixo no Hero anterior.
 
 ## Não verificado
 
-- **Reprodução dos vídeos definitivos:** testada no navegador de testes, com `muted`, `loop` e avanço do tempo confirmados, em desktop (960 × 540) e celular (540 × 960). Não foi testada em outros navegadores nem em aparelhos reais.
-- **Enquadramento e legibilidade:** conferidos em uma captura de desktop e outra de celular. Em desktop, a área clara atrás do título ainda reduz um pouco o contraste; `object-position` e a camada escura podem ser ajustados se preferir.
-- **Textos sobre fundo claro:** o teste com o arquivo provisório mostrou áreas claras atrás do título no desktop; a legibilidade com o vídeo final deve ser conferida.
-- **Marca d'água no arquivo provisório:** o vídeo provisório traz um texto "@restaurantecomilancia" sobreposto ao quadro. Confirme que os vídeos definitivos não têm marca d'água do Instagram.
-- **Pôster extraído do vídeo:** não foi gerado, porque não há ffmpeg instalado. A capa usada é a fotografia atual.
-- **Desempenho:** não medido em conexão lenta.
+- Reprodução em outros navegadores e em aparelhos reais, e a passagem do fim para o início em reprodução contínua.
+- Legibilidade do texto do Hero sobre os vídeos novos (depende do novo Hero).
+- Desempenho em conexão lenta.
 
 ## Pendências
 
 - **Autorização (não é tarefa técnica):** o restaurante ainda não confirmou por escrito que autoriza o uso dos vídeos. O projeto foi descrito como ilustrativo, mas isso não substitui a autorização. Antes de qualquer publicação real, confirme com o restaurante e registre aqui.
-- **Marca d'água nos vídeos:** o quadro mostra um texto "@restaurantecomilancia" discreto no canto superior direito. Confirme se é aceitável ou se há uma versão sem ele.
+- **Marca d'água restante no celular:** o texto "@restaurantecomilancia" e o crédito da música continuam visíveis no vídeo de celular. Confirme se é aceitável ou se há uma versão sem eles.
 - Confirmar a capa de desktop e a de celular. Hoje as duas usam a mesma fotografia, `cozido-carne-legumes.webp`, em enquadramentos diferentes.

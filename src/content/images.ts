@@ -11,11 +11,14 @@ export const logo: ImageRef = {
   alt: "Logotipo oficial do Restaurante Comilância, desde 1991",
 };
 
-// Vídeos do Hero, um por formato de tela. Cada um é carregado somente quando a tela corresponde.
-// Enquanto o arquivo não existir (ou com redução de movimento), a fotografia de capa é exibida.
+// Vídeos do Hero, um por formato de tela, regravados com crossfade para o loop não ter emenda.
+// Cada pôster é o primeiro quadro do vídeo e serve de fundo enquanto ele carrega; ficam aqui,
+// fora de `images`, para não entrarem na regra "cada foto uma vez".
 export const heroVideo = {
   desktop: "/videos/comilancia-fundo-desktop.mp4",
   mobile: "/videos/comilancia-fundo-celular.mp4",
+  posterDesktop: "/videos/poster-desktop.webp",
+  posterMobile: "/videos/poster-celular.webp",
 } as const;
 
 export const images = {
