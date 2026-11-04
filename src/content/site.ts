@@ -16,6 +16,8 @@ export const restaurant = {
   shortName: "Comilância",
   foundedYear: "1991",
   tagline: "Da nossa família para a sua.",
+  // A mesma frase em duas linhas, como no título do Hero.
+  taglineLines: ["Da nossa família", "para a sua."],
   siteUrl: "https://www.comilancia.com/",
   instagramUrl: "https://www.instagram.com/restaurantecomilancia/",
   instagramHandle: "@restaurantecomilancia",

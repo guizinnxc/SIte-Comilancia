@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openSite, scrollToSection } from "./helpers";
 
 const video = (page: Page) => page.locator("#inicio video");
@@ -6,6 +6,23 @@ const toggle = (page: Page) => page.getByTestId("video-toggle");
 const activeLink = (page: Page) => page.locator('nav[aria-label="Principal"] a[aria-current="true"]');
 const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
 const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
+
+/* Opacidade que se vê de fato: a do elemento multiplicada pela de todos os ancestrais. */
+const effectiveOpacity = (locator: Locator) =>
+  locator.evaluate((element) => {
+    let opacity = 1;
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      opacity *= Number(getComputedStyle(node).opacity);
+    }
+    return opacity;
+  });
+
+/* Leva a rolagem a uma fração do recolhimento do Hero (0 no topo, 1 no fim do trecho fixo). */
+const scrollHeroTo = (page: Page, progress: number) =>
+  page.evaluate((share) => {
+    const hero = document.getElementById("inicio")!;
+    window.scrollTo({ top: hero.offsetTop + share * (hero.offsetHeight - window.innerHeight), behavior: "instant" });
+  }, progress);
 
 /* O tempo do vídeo anda entre duas leituras com 1 s de intervalo. */
 async function expectVideoPlaying(page: Page) {
@@ -128,6 +145,61 @@ test.describe("recolhimento", () => {
       });
     await expect.poll(scale).toBeLessThan(0.97);
   });
+
+  test("ao recolher, a sobreposição sai com o texto e a moldura escurece pouco", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    const overlays = page.locator("#inicio [data-hero-overlay]");
+    await expect(overlays).toHaveCount(3);
+    const overlayOpacities = async () => Promise.all((await overlays.all()).map(effectiveOpacity));
+
+    // No topo o texto está à vista: as camadas de legibilidade ficam inteiras.
+    expect(Math.min(...(await overlayOpacities()))).toBeGreaterThan(0.99);
+
+    // A 80% do recolhimento o texto já saiu: o vídeo clareia e a sombra da moldura fica leve.
+    await scrollHeroTo(page, 0.8);
+    await expect.poll(() => effectiveOpacity(page.locator("#inicio h1"))).toBeLessThan(0.01);
+    expect(Math.max(...(await overlayOpacities()))).toBeLessThan(0.5);
+    expect(await effectiveOpacity(page.getByTestId("hero-shade"))).toBeLessThanOrEqual(0.15);
+  });
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test.describe(`teclado no Hero (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion } });
+
+    test("Shift+Tab de volta ao Hero mostra os botões inteiros", async ({ page }) => {
+      await openSite(page);
+      await scrollToSection(page, "gastronomia");
+      await page.locator("#gastronomia").locator("a[href], button").first().focus();
+
+      // Volta com Shift+Tab até chegar a um dos botões do Hero.
+      const heroCta = page.locator('#inicio :is(a[href="#gastronomia"], a[href="#contato"]):focus');
+      for (let step = 0; step < 15 && (await heroCta.count()) === 0; step++) {
+        await page.keyboard.press("Shift+Tab");
+      }
+      await expect(heroCta).toHaveCount(1);
+
+      await expect.poll(() => effectiveOpacity(heroCta)).toBeGreaterThanOrEqual(0.9);
+      await expect(heroCta).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
+test("indicador de rolagem não corta o selo com o celular deitado", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openSite(page);
+  // Espera a entrada do texto terminar: o selo sobe até a posição final.
+  await page.waitForTimeout(2500);
+
+  const cuts = await page.evaluate(() => {
+    const line = document.querySelector('[data-testid="scroll-indicator"]')!.getBoundingClientRect();
+    const badge = document.querySelector('#inicio [data-testid="open-status"]')!.getBoundingClientRect();
+    // Indicador escondido não tem caixa.
+    if (line.width === 0 || line.height === 0) return false;
+    return line.top < badge.bottom && line.bottom > badge.top && line.left < badge.right && line.right > badge.left;
+  });
+  expect(cuts).toBe(false);
 });
 
 test("selo de funcionamento no Hero", async ({ page }) => {
@@ -179,5 +251,28 @@ test.describe("vídeo fora da tela", () => {
     await page.waitForTimeout(800);
     expect(await isPaused(page)).toBe(true);
     await expect(toggle(page)).toHaveAttribute("aria-label", "Reproduzir vídeo");
+  });
+
+  test("link direto para #contato não começa o vídeo", async ({ page }) => {
+    // Conta as chamadas a play(): é ela que faz o navegador baixar o vídeo inteiro.
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      const counter = window as unknown as { plays: number };
+      counter.plays = 0;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        counter.plays += 1;
+        return play.call(this);
+      };
+    });
+
+    await openSite(page, "#contato");
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as unknown as { plays: number }).plays)).toBe(0);
+    expect(await isPaused(page)).toBe(true);
+    expect(await currentTime(page)).toBe(0);
+
+    // De volta ao Hero, o vídeo começa normalmente.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(() => isPaused(page), { timeout: 8000 }).toBe(false);
   });
 });

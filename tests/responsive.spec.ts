@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { noHorizontalOverflow, openSite } from "./helpers";
 
-// Larguras obrigatórias da spec (seção 10), na altura de 900 px, e uma tela baixa de celular.
+// Larguras obrigatórias da spec (seção 10), na altura de 900 px, uma tela baixa de celular e o celular deitado.
 const SIZES = [
   ...[360, 390, 768, 1024, 1280, 1440, 1920].map((width) => ({ width, height: 900 })),
   { width: 375, height: 640 },
+  { width: 844, height: 390 },
 ];
 
 /* Passo de rolagem atual e se a página chegou ao fim. */

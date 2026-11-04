@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FocusEvent } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { images, restaurant } from "../content/site";
@@ -20,6 +21,8 @@ const COVER_POSITION = { desktop: "50% 68%", mobile: "50% 50%" };
 // Recolhimento ao rolar, com amplitude cheia; o movimento reduzido usa a metade (spec, seção 1).
 const FRAME_SCALE = 0.14;
 const FRAME_RADIUS = 28;
+// No fim do recolhimento a moldura escurece só um pouco: a sobreposição do texto já saiu e o vídeo aparece.
+const FRAME_SHADE = 0.15;
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -43,14 +46,18 @@ export function Hero() {
   const showPlay = paused || blocked;
   // Com o Hero inteiro fora da tela, o vídeo para (bateria no celular) e volta ao reaparecer.
   // É uma pausa só do site: não muda o botão nem a escolha guardada da pessoa.
-  const [offscreen, setOffscreen] = useState(false);
+  // Até a primeira resposta do observador (null) não se sabe se o Hero está à vista, então o vídeo não começa:
+  // num link direto para o fim da página ele nem chega a tocar. Sem IntersectionObserver, o Hero conta como visível.
+  const [onScreen, setOnScreen] = useState<boolean | null>(() =>
+    typeof IntersectionObserver === "undefined" ? true : null,
+  );
 
   useEffect(() => {
     const section = ref.current;
     if (!section || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
       const latest = entries[entries.length - 1];
-      if (latest) setOffscreen(!latest.isIntersecting);
+      if (latest) setOnScreen(latest.isIntersecting);
     });
     observer.observe(section);
     return () => observer.disconnect();
@@ -70,9 +77,9 @@ export function Hero() {
 
   useEffect(() => {
     if (failed) return;
-    if (paused || offscreen) videoRef.current?.pause();
+    if (paused || !onScreen) videoRef.current?.pause();
     else play();
-  }, [paused, offscreen, src, failed, play]);
+  }, [paused, onScreen, src, failed, play]);
 
   const toggleVideo = () => {
     if (showPlay) {
@@ -91,9 +98,22 @@ export function Hero() {
     [0, 1],
     ["inset(0px round 0px)", `inset(0px round ${FRAME_RADIUS * amplitude}px)`],
   );
-  const frameShade = useTransform(scrollYProgress, [0, 1], [0, 0.45]);
+  const frameShade = useTransform(scrollYProgress, [0, 1], [0, FRAME_SHADE]);
   const copyY = useTransform(scrollYProgress, [0, 1], ["0%", `${-24 * amplitude}%`]);
   const copyOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
+
+  // Teclado: o texto some com a rolagem, então quem chega a ele pelo Tab (inclusive voltando com Shift+Tab)
+  // é levado de volta ao topo do Hero, onde o texto aparece inteiro.
+  const showCopy = (event: FocusEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
+    // No quadro seguinte, para não ser interrompida pela rolagem que o próprio navegador faz ao focar.
+    requestAnimationFrame(() => {
+      const section = ref.current;
+      if (!section) return;
+      const top = section.getBoundingClientRect().top + window.scrollY;
+      if (window.scrollY > top) window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+    });
+  };
 
   // Entradas: com movimento reduzido, viram um fade curto, sem deslocamento.
   const fadeItem: Variants = {
@@ -158,18 +178,32 @@ export function Hero() {
             )}
           </motion.div>
 
-          {/* Sobreposição escura: legibilidade sem apagar a cena; mais intensa nas bordas e na parte inferior. */}
-          <div className="pointer-events-none absolute inset-0 bg-ink/55" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-ink/40" />
+          {/*
+           * Sobreposição escura: legibilidade sem apagar a cena; mais intensa nas bordas e na parte inferior.
+           * Ela existe por causa do texto, então sai junto com ele ao rolar, e o vídeo clareia dentro da moldura.
+           */}
+          <motion.div style={{ opacity: copyOpacity }} className="pointer-events-none absolute inset-0">
+            <div data-hero-overlay className="absolute inset-0 bg-ink/55" />
+            <div data-hero-overlay className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-ink/40" />
+            <div
+              data-hero-overlay
+              className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_35%,_rgba(8,8,8,0.6)_100%)]"
+            />
+          </motion.div>
           {/* No celular, o vídeo traz o @ do Instagram no terço superior: uma faixa mais escura o deixa discreto. */}
           <div className="pointer-events-none absolute inset-x-0 top-[14%] h-[30%] bg-gradient-to-b from-transparent via-ink/60 to-transparent md:hidden" />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_35%,_rgba(8,8,8,0.6)_100%)]" />
           <div className="film-grain absolute inset-0" />
-          <motion.div style={{ opacity: frameShade }} className="pointer-events-none absolute inset-0 bg-ink" />
+          <motion.div data-testid="hero-shade" style={{ opacity: frameShade }} className="pointer-events-none absolute inset-0 bg-ink" />
         </motion.div>
 
-        {/* Transição para a próxima seção: linha dourada que se estende e um indicador de rolagem. */}
-        <motion.div style={{ opacity: copyOpacity }} className="pointer-events-none absolute bottom-0 left-0 right-0">
+        {/*
+         * Transição para a próxima seção: linha dourada que se estende e um indicador de rolagem.
+         * Em telas baixas (celular deitado) não sobra espaço abaixo do selo, então o indicador sai.
+         */}
+        <motion.div
+          style={{ opacity: copyOpacity }}
+          className="pointer-events-none absolute bottom-0 left-0 right-0 [@media(max-height:500px)]:hidden"
+        >
           <motion.div
             aria-hidden="true"
             initial={reduced ? false : { opacity: 0 }}
@@ -177,7 +211,7 @@ export function Hero() {
             transition={{ delay: 1.8, duration: 1 }}
             className="flex flex-col items-center gap-3 pb-6"
           >
-            <span className="relative block h-12 w-px overflow-hidden bg-cream/20">
+            <span data-testid="scroll-indicator" className="relative block h-12 w-px overflow-hidden bg-cream/20">
               <motion.span
                 className="absolute inset-x-0 top-0 block h-1/2 bg-gold"
                 animate={reduced ? undefined : { y: ["-100%", "200%"] }}
@@ -188,6 +222,7 @@ export function Hero() {
         </motion.div>
 
         <motion.div
+          onFocus={showCopy}
           style={{ y: copyY, opacity: copyOpacity }}
           className="relative mx-auto w-full max-w-5xl px-6 pb-20 pt-24 text-center md:px-10"
         >
@@ -206,7 +241,7 @@ export function Hero() {
             <MaskedLines
               as="h1"
               trigger="mount"
-              lines={["Da nossa família", "para a sua."]}
+              lines={restaurant.taglineLines}
               delay={0.45}
               className="mt-[clamp(1rem,3svh,1.5rem)] font-serif text-[clamp(2.6rem,7.5svh,3.2rem)] font-medium leading-[0.98] sm:text-[min(4.5rem,10svh)] md:text-[min(6rem,11svh)] lg:text-[min(6.5rem,11.5svh)]"
             />

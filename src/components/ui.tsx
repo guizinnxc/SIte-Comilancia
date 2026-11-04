@@ -111,7 +111,7 @@ export function MaskedLines({
   delay = 0,
   trigger = "mount",
 }: {
-  lines: ReactNode[];
+  lines: readonly ReactNode[];
   as?: "h1" | "h2" | "p";
   className?: string;
   lineClassName?: string;
