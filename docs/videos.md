@@ -28,8 +28,16 @@ Política definida na spec do site cinematográfico (o componente `Hero` a imple
 
 Os originais (6,1 s) foram regravados com ffmpeg, com um crossfade de 0,8 s do início sobre o fim: o primeiro 0,8 s é cortado do começo e reaparece em fade no final, então o último quadro cai onde o primeiro começa e o loop não tem emenda. A saída tem cerca de 5,3 s, mesma resolução, sem áudio, `-movflags +faststart` e CRF 23. Cada arquivo fica em 3 MB ou menos.
 
+**Desktop** (`comilancia-fundo-desktop.mp4`), sem remoção de marca d'água:
+
 ```bash
 ffmpeg -y -i original.mp4 -filter_complex "[0:v]split[a][b];[a]trim=start=0.8,setpts=PTS-STARTPTS[main];[b]trim=0:0.8,setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=0.8:offset=4.5,format=yuv420p[v]" -map "[v]" -an -c:v libx264 -crf 23 -preset slow -movflags +faststart comilancia-fundo-desktop.mp4
+```
+
+**Celular** (`comilancia-fundo-celular.mp4`), o mesmo pipeline com `delogo` entre o `xfade` e o `format`, que remove o ícone do Instagram (ver a seção "Marca d'água do Instagram"):
+
+```bash
+ffmpeg -y -i original-celular.mp4 -filter_complex "[0:v]split[a][b];[a]trim=start=0.8,setpts=PTS-STARTPTS[main];[b]trim=0:0.8,setpts=PTS-STARTPTS[head];[main][head]xfade=transition=fade:duration=0.8:offset=4.5,delogo=x=470:y=220:w=36:h=34,format=yuv420p[v]" -map "[v]" -an -c:v libx264 -crf 23 -preset slow -movflags +faststart comilancia-fundo-celular.mp4
 ```
 
 Os pôsteres vêm do primeiro quadro do vídeo novo:
@@ -42,7 +50,7 @@ ffmpeg -y -i public/videos/comilancia-fundo-desktop.mp4 -frames:v 1 -c:v libwebp
 
 ## Como adicionar ou trocar os vídeos
 
-1. Parta do vídeo original, H.264 (MP4), sem áudio, e gere o loop sem emenda com o comando acima (ajuste `offset` para `duração - 1,6`).
+1. Parta do vídeo original, H.264 (MP4), sem áudio, e gere o loop sem emenda com o comando do arquivo correspondente acima: o de desktop para `comilancia-fundo-desktop.mp4` e o de celular, com `delogo`, para `comilancia-fundo-celular.mp4`. Ajuste `offset` para `duração - 1,6`; se o novo vídeo tiver a marca d'água em outra posição, ajuste o `delogo` do celular.
 2. Copie os dois arquivos para `public/videos/`, com exatamente esses nomes, e gere os pôsteres.
 3. Desktop deve ser horizontal (16:9). O vídeo vertical não deve ser ampliado para preencher o desktop.
 4. Não use links temporários do Instagram.
