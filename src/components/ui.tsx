@@ -160,29 +160,38 @@ export function MaskedLines({
 }
 
 type Tone = "dark" | "light";
+type Align = "start" | "center";
 
-/* Título de seção. "dark" é para fundos pretos; "light" para fundos champagne. */
+/*
+ * Título de seção. "dark" é para fundos pretos; "light" para fundos champagne.
+ * Com align="center", o texto fica centralizado e o fio do eyebrow aparece dos dois lados.
+ */
 export function SectionHeading({
   eyebrow,
   title,
   tone = "dark",
+  align = "start",
   className = "",
 }: {
   eyebrow: string;
   title: ReactNode;
   tone?: Tone;
+  align?: Align;
   className?: string;
 }) {
   const light = tone === "light";
+  const centered = align === "center";
+  const rule = <span aria-hidden="true" className={`h-px w-10 ${light ? "bg-ink/40" : "bg-gold"}`} />;
   return (
-    <div className={className}>
+    <div className={centered ? `text-center ${className}` : className}>
       <p
         className={`mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-eyebrow ${
           light ? "text-ink/70" : "text-gold"
-        }`}
+        }${centered ? " justify-center" : ""}`}
       >
-        <span aria-hidden="true" className={`h-px w-10 ${light ? "bg-ink/40" : "bg-gold"}`} />
+        {rule}
         {eyebrow}
+        {centered && rule}
       </p>
       <MaskedLines
         as="h2"
