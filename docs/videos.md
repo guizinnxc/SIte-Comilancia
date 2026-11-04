@@ -18,9 +18,10 @@ O pôster serve de fundo enquanto o vídeo carrega, para o Hero não piscar. Os 
 
 ## Movimento reduzido e falhas
 
-Política definida na spec do site cinematográfico (o componente `Hero` a implementará):
+Comportamento do componente `Hero` (`src/components/Hero.tsx`):
 
-- **Redução de movimento ativa no sistema:** o Hero não toca o vídeo e mostra o pôster parado.
+- **Sempre toca**, inclusive com "movimento reduzido" ligado no sistema: o vídeo é decorativo, mudo e sem cortes bruscos. O botão redondo no canto inferior direito ("Pausar vídeo" / "Reproduzir vídeo") para e retoma; a escolha fica guardada no navegador (`comilancia:video-paused` no `localStorage`) e vale também sem armazenamento, só até recarregar.
+- **Fora da tela:** com o Hero inteiro fora da tela o vídeo pausa sozinho (economia de bateria no celular) e volta ao reaparecer, a não ser que a pessoa o tenha pausado.
 - **Reprodução automática bloqueada pelo navegador:** fica o pôster parado com o botão "Reproduzir vídeo".
 - **Erro ao carregar o vídeo:** a fotografia de reserva `public/images/hero/cozido-carne-legumes.webp` (`images.hero`) é exibida, com o enquadramento definido em `src/components/Hero.tsx` (`COVER_POSITION`).
 
