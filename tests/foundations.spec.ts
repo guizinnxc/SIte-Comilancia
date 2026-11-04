@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { getOpenStatus } from "../src/lib/openStatus";
 import { openSite } from "./helpers";
 
@@ -28,16 +28,25 @@ test("Sacramento não é mais carregada nem usada", async ({ page }) => {
   expect(await page.locator(".font-script").count()).toBe(0);
 });
 
+/* Escala atual da moldura do vídeo, lida da matriz do transform. */
+const frameScale = (page: Page) =>
+  page.getByTestId("hero-frame").evaluate((element) => {
+    const transform = getComputedStyle(element).transform;
+    return transform === "none" ? 1 : new DOMMatrix(transform).a;
+  });
+
 test("movimento reduzido ligado com a página aberta passa a valer na hora", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSite(page);
-  // Movimento completo no desktop: trilho fixado, sem setas.
-  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(0);
-
+  // Fim do trecho fixo do Hero: recolhimento completo.
+  await page.evaluate(() => {
+    const hero = document.getElementById("inicio")!;
+    window.scrollTo({ top: hero.offsetTop + hero.offsetHeight - window.innerHeight, behavior: "instant" });
+  });
+  await expect.poll(() => frameScale(page)).toBeCloseTo(0.86, 2);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(1);
-
+  await expect.poll(() => frameScale(page)).toBeCloseTo(0.93, 2);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.getByRole("button", { name: "Próximo prato" })).toHaveCount(0);
+  await expect.poll(() => frameScale(page)).toBeCloseTo(0.86, 2);
 });
