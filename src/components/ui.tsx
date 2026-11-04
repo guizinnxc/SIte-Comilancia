@@ -1,6 +1,6 @@
 import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { restaurant } from "../content/site";
 import { logo } from "../content/images";
@@ -11,7 +11,7 @@ import { ArrowIcon } from "./Icons";
 
 /*
  * Revela o conteúdo com um leve deslize ao entrar na tela, uma vez por carregamento.
- * Padrão: 16 px e 600 ms. Cartões usam distance={20}. Com redução de movimento, não há animação.
+ * Padrão: 16 px e 600 ms. Cartões usam distance={20}. Com movimento reduzido, só um fade curto, sem deslocamento.
  */
 export function Reveal({
   children,
@@ -24,21 +24,21 @@ export function Reveal({
   distance?: number;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
+  const reduced = useMotionLevel().level === "reduced";
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y: distance }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: distance }}
+      whileInView={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.6, delay, ease: EASE }}
+      transition={reduced ? { duration: 0.4, delay: Math.min(delay, 0.15) } : { duration: 0.6, delay, ease: EASE }}
     >
       {children}
     </motion.div>
   );
 }
 
-/* Imagem com parallax discreto conforme a seção atravessa a tela. */
+/* Imagem com parallax discreto conforme a seção atravessa a tela. Com movimento reduzido, metade do curso. */
 export function ParallaxImage({
   src,
   alt,
@@ -53,13 +53,15 @@ export function ParallaxImage({
   sizes?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const { amplitude } = useMotionLevel();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], range);
+  // O curso vem em porcentagem (ex.: "-6%"); a amplitude reduzida encurta os dois extremos.
+  const scaled = range.map((value) => `${parseFloat(value) * amplitude}${value.replace(/^-?[\d.]+/, "")}`);
+  const y = useTransform(scrollYProgress, [0, 1], scaled);
 
   return (
     <div ref={ref} className={`relative overflow-hidden ${className}`}>
-      <motion.div style={{ y: reduce ? 0 : y }} className="absolute inset-x-0 -top-[8%] h-[116%]">
+      <motion.div style={{ y }} className="absolute inset-x-0 -top-[8%] h-[116%]">
         <SafeImage src={src} alt={alt} sizes={sizes} className="h-full w-full" />
       </motion.div>
     </div>
