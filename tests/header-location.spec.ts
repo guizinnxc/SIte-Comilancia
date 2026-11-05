@@ -43,7 +43,7 @@ test.describe("cabeçalho", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-menu-open", /.*/);
   });
 
-  test("destaque do menu com o Hero alto e a Gastronomia fixada", async ({ page }) => {
+  test("destaque do menu com o Hero alto e a Gastronomia", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSite(page);
     const active = page.locator('nav[aria-label="Principal"] a[aria-current="true"]');

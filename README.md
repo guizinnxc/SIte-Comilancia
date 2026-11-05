@@ -26,14 +26,21 @@ npm run preview
 Na ordem da página (`src/App.tsx`):
 
 - **Hero** (`Hero.tsx`): vídeo de abertura em loop, sem emenda, com pôster no primeiro quadro para não piscar.
-  Ao rolar, o vídeo se recolhe em uma moldura de cantos arredondados enquanto a próxima seção sobe. Mostra o
+  Ao rolar, o vídeo se recolhe em uma moldura de cantos arredondados enquanto a próxima seção sobe; o
+  recolhimento é suavizado pela mola compartilhada de rolagem (`SCROLL_SPRING`, em `src/lib/motion.ts`) e
+  desliza entre os giros da roda do mouse, em vez de saltar. Mostra o
   selo "Aberto agora · até 16h" / "Fechado agora · abre às 11h" e o botão de pausar o vídeo.
-- **Letreiro** (`Marquee.tsx`): faixa com "Buffet a quilo ✦ Culinária japonesa ✦ …" que anda sozinha e
-  acelera (ou inverte) com a velocidade da rolagem.
+- **Letreiro** (`Marquee.tsx`): faixa fina e discreta (cerca de 54 px no desktop e 45 px no celular), com
+  "Buffet a quilo", "Culinária japonesa", "Sobremesas", "Desde 1991" e "Miguel Pereira" em caixa-alta pequena,
+  espaçada, separados por pontinhos dourados e filetes finos. Anda devagar sozinha (cerca de 40 px/s) e
+  acelera de leve com a rolagem (até 2,5 vezes).
 - **Nossa História** (`Story.tsx`): foto revelada por cortina conforme a rolagem, com parallax, e o selo
   "Desde 1991" que conta até o ano.
-- **Gastronomia** (`Gastronomy.tsx`): "O que vai ser hoje?". No desktop, o trilho fica preso na tela e os três
-  pratos passam na horizontal com a rolagem; no celular e no tablet, carrossel deslizado pelo dedo.
+- **Gastronomia** (`Gastronomy.tsx`): "O que vai ser hoje?". Três cartões centralizados, com a foto em cima e
+  o texto embaixo, sem setas e sem deslizar de lado: uma coluna até 639 px (fotos 4:3), duas colunas de 640 a
+  1023 px (cartões de até 23 rem, com o terceiro sozinho e centralizado) e três colunas a partir de 1024 px
+  (fotos 4:5). A foto dá um zoom leve (1,12 → 1) ao entrar na tela; com o mouse, o cartão ainda dá 1,03 de
+  zoom ao passar o cursor.
 - **Galeria** (`Gallery.tsx`): filtros, mosaico com parallax interno, etiqueta "Ver" que segue o mouse e lightbox.
 - **Avaliações** (`Reviews.tsx`): enquanto não há avaliações reais, um convite "Já sentou à nossa mesa?" com os
   botões para avaliar e para o Instagram.
@@ -41,7 +48,9 @@ Na ordem da página (`src/App.tsx`):
   fundo "Carregando mapa…" até ele carregar).
 - **Cabeçalho** (`Header.tsx`), com a barra dourada de progresso de leitura; **barra de ação do celular**
   (`MobileActionBar.tsx`: Ligar, WhatsApp, Como chegar), que aparece depois do Hero; e **WhatsApp flutuante**
-  no desktop (`FloatingWhatsApp.tsx`).
+  no desktop (`FloatingWhatsApp.tsx`). As duas passam a contar o Hero como passado quando a base dele some
+  atrás do cabeçalho fixo (o deslocamento de âncora de 6 rem, lido de `scroll-padding-top`;
+  `src/lib/useAfterHero.ts`).
 
 ## Movimento e acessibilidade
 
@@ -53,11 +62,11 @@ o site aberto.
   no canto inferior direito ("Pausar vídeo" / "Reproduzir vídeo") permite pará-lo; a escolha fica guardada no
   navegador. Com o Hero fora da tela o vídeo pausa sozinho e volta ao reaparecer (se a pessoa não o pausou).
 - **Com movimento reduzido, continuam os efeitos que só se movem enquanto a pessoa rola, com metade da
-  amplitude:** parallax, cortina da foto da História, recolhimento do vídeo do Hero e o letreiro (que então só
-  anda com a rolagem, nunca sozinho, a 0,3 px por px rolado). A barra de progresso também continua, inteira,
+  amplitude:** parallax, cortina da foto da História, recolhimento do vídeo do Hero, o zoom das fotos da
+  Gastronomia ao entrar na tela e o letreiro (que então só anda com a rolagem, nunca sozinho, a 0,3 px por px
+  rolado, suavizado). A barra de progresso também continua, inteira,
   porque só mostra a posição na página.
-- **Com movimento reduzido, desligam-se:** a rolagem horizontal fixada da Gastronomia (vira um carrossel com
-  setas), a inclinação 3D e a foto que segue o cursor, a etiqueta "Ver" da galeria, o ponto pulsante do selo e
+- **Com movimento reduzido, desligam-se:** a etiqueta "Ver" da galeria, o ponto pulsante do selo e
   a contagem do "1991" (mostra o ano direto). As entradas com deslocamento viram um fade curto, e a troca de
   filtro da galeria não anima.
 - **Com movimento reduzido, o CSS também encurta tudo:** `src/index.css` leva a quase zero (0,01 ms) a duração
@@ -84,11 +93,11 @@ terminal; `Remove-Item Env:BASE_URL` volta à porta 5199).
 | Arquivo | O que cobre |
 | --- | --- |
 | `tests/site.spec.ts` | Galeria (filtros, saída das fotos, mosaico), lightbox, navegação e links diretos, menu do celular, layout do rodapé, console sem erros, arquivos publicados e "cada foto uma vez" |
-| `tests/foundations.spec.ts` | `getOpenStatus` (bordas do horário no fuso de São Paulo), remoção da Sacramento, movimento reduzido ligado com o site aberto |
+| `tests/foundations.spec.ts` | `getOpenStatus` (bordas do horário no fuso de São Paulo), remoção da Sacramento, movimento reduzido ligado com o site aberto (a troca ao vivo confere a escala final do recolhimento do Hero, 0,86 ↔ 0,93) |
 | `tests/assets.spec.ts` | Vídeos e pôsteres do Hero existem e são leves |
-| `tests/hero.spec.ts` | Vídeo tocando com e sem movimento reduzido, botão de pausa (com e sem `localStorage`), autoplay bloqueado, pausa fora da tela, link direto para `#contato` sem tocar o vídeo, recolhimento (com a sobreposição saindo junto com o texto), Shift+Tab de volta ao texto, indicador de rolagem no celular deitado, selo, links diretos |
-| `tests/story.spec.ts` | Letreiro (anda sozinho, parado fora da tela; com movimento reduzido, parado sem rolagem e devagar com ela), cortina e parallax da História, contagem do ano |
-| `tests/gastronomy.spec.ts` | Trilho fixado no desktop, foco pelo teclado, CTAs, carrossel com setas (movimento reduzido) e com snap (celular) |
+| `tests/hero.spec.ts` | Vídeo tocando com e sem movimento reduzido, botão de pausa (com e sem `localStorage`), autoplay bloqueado, pausa fora da tela, link direto para `#contato` sem tocar o vídeo, recolhimento (com a sobreposição saindo junto com o texto), um salto de 100 px de rolagem vira deslize, com e sem movimento reduzido, e voltar ao topo restaura o vídeo inteiro, Shift+Tab de volta ao texto, indicador de rolagem no celular deitado, selo, links diretos |
+| `tests/story.spec.ts` | Letreiro (anda sozinho a cerca de 40 px/s, parado fora da tela; discreto, com até 13 px, caixa-alta, sem "✦", faixa de até 64/56 px e os cinco termos em ordem; sem vão em 2560 px; com movimento reduzido, parado sem rolagem e deslizando entre os passos dela; a troca do ajuste ao vivo não deixa vão), cortina e parallax da História, contagem do ano |
+| `tests/gastronomy.spec.ts` | Uma fileira de três cartões centralizados em 1440, 1920 e 2560 px, fotos menores, sem setas nem rolagem horizontal, 2+1 no tablet (768 e 1000 px), uma coluna no celular, zoom da foto ao rolar (com movimento completo, reduzido e trocado ao vivo), zoom ao passar o mouse, Tab pelos três CTAs, foto ausente sem quebrar o layout, CTAs e link direto |
 | `tests/gallery-reviews.spec.ts` | Parallax da galeria (anda no desktop, parado no celular), etiqueta "Ver", convite das Avaliações |
 | `tests/header-location.spec.ts` | Barra de progresso, menu, destaque do menu, mapa com placeholder, selo na Localização |
 | `tests/conversion.spec.ts` | Barra de ação do celular e WhatsApp flutuante do desktop (que sai da frente do "Voltar ao topo") |

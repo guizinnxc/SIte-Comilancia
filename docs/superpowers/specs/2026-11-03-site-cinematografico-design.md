@@ -103,7 +103,7 @@ Escolha: **A**, decidida pelo assistente (o dono delegou o "como"). Entrega o ef
   + vinheta, e leve `scale` inicial. Não aplicar desfoque no vídeo.
 - **Título com revelação por linhas:** cada linha de "Da nossa família / para a sua." sobe de dentro de uma
   máscara (`overflow: hidden`), em sequência. Eyebrow e subtítulo com fade.
-- **Recolhimento ao rolar (desktop e celular):** o Hero vira uma seção de ~170 svh com o conteúdo em
+- **Recolhimento ao rolar (desktop e celular):** (Atualizado em 2026-11-04: ver [refino](2026-11-04-refino-cardapio-video-letreiro-design.md), seção 2.) O Hero vira uma seção de ~170 svh com o conteúdo em
   `position: sticky; top: 0; height: 100svh`. Conforme o progresso de rolagem do Hero vai de 0 a 1:
   o bloco do vídeo diminui (`scale` 1 → ~0,86), ganha cantos arredondados (0 → 28 px) e escurece um pouco
   (sombra de até ~0,15); o texto sobe e some, e a sobreposição escura que dava legibilidade a ele sai junto,
@@ -119,6 +119,8 @@ Escolha: **A**, decidida pelo assistente (o dono delegou o "como"). Entrega o ef
   pôster de celular com `media="(max-width: 767px)"`.
 
 ### 3. Letreiro (faixa entre Hero e História)
+
+> Atualizado em 2026-11-04: ver [refino](2026-11-04-refino-cardapio-video-letreiro-design.md), seção 3.
 
 Faixa preta com texto grande em Cormorant itálico, rolando na horizontal sem fim:
 "Buffet a quilo ✦ Culinária japonesa ✦ Sobremesas ✦ Desde 1991 ✦ Miguel Pereira ✦". A velocidade acelera
@@ -138,6 +140,8 @@ várias vezes o ritmo do modo completo.
   usar `font-serif` itálico).
 
 ### 5. Gastronomia: "O que vai ser hoje?"
+
+> Atualizado em 2026-11-04: ver [refino](2026-11-04-refino-cardapio-video-letreiro-design.md), seção 1.
 
 - Novo título: "O que vai ser *hoje?*" (eyebrow "Nossa gastronomia").
 - **Desktop (≥ 1024 px, sem movimento reduzido):** rolagem horizontal fixada. A seção tem altura proporcional

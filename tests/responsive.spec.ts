@@ -17,8 +17,8 @@ const scrollStep = (page: Page) =>
 
 /*
  * Links e botões visíveis em `main` e no rodapé com algum lado menor que 44 px.
- * Mede o tamanho de layout (offsetWidth/offsetHeight): a escala visual dos painéis vizinhos da Gastronomia
- * não diminui a área de toque de verdade.
+ * Mede o tamanho de layout (offsetWidth/offsetHeight): uma escala visual (como o zoom das fotos da Gastronomia)
+ * não muda a área de toque de verdade.
  * Ficam de fora os links de texto corrido (display: inline no meio de uma frase) e o que não aparece:
  * display none, tamanho zero, visibility hidden ou dentro de um bloco decorativo com aria-hidden.
  */
