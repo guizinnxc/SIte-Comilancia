@@ -324,3 +324,38 @@ test("foto que não carrega mantém o cartão no lugar", async ({ page }) => {
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
   for (const frame of frames) expect(Math.abs(frame.width / frame.height - 0.8)).toBeLessThan(0.02);
 });
+
+test("prato sem foto mantém a moldura e a linha alinhada", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Reescreve o módulo de conteúdo servido pelo Vite: a sobremesa fica sem foto, o código-fonte não muda.
+  await page.route("**/src/content/site.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace("image: images.dessert,", "image: null,");
+    await route.fulfill({ response, body });
+  });
+  await openSite(page);
+  await scrollToSection(page, "gastronomia");
+  await settled(page);
+
+  // Sem foto, o cartão ainda tem a moldura (com o quadro de reserva), igual às outras: mesma altura e proporção 4:5.
+  const frames = await boxes(photos(page));
+  expect(frames).toHaveLength(3);
+  await expect(cards(page).nth(2).locator("img")).toHaveCount(0);
+  const tops = frames.map((frame) => frame.top);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+  for (const frame of frames) expect(Math.abs(frame.width / frame.height - 0.8)).toBeLessThan(0.02);
+});
+
+test("celular deitado: fotos em 4:3, mais baixas que a tela", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openSite(page);
+  await scrollToSection(page, "gastronomia");
+  await settled(page);
+
+  const frames = await boxes(photos(page));
+  expect(frames).toHaveLength(3);
+  for (const frame of frames) {
+    expect(Math.abs(frame.width / frame.height - 4 / 3)).toBeLessThan(0.03);
+    expect(frame.height).toBeLessThanOrEqual(300);
+  }
+});

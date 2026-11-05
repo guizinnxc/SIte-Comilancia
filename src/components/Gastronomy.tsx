@@ -5,7 +5,7 @@ import type { GastronomyItem, ImageRef, MenuCategory } from "../types";
 import { SCROLL_SPRING } from "../lib/motion";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { ArrowIcon } from "./Icons";
-import { SafeImage } from "./SafeImage";
+import { Placeholder, SafeImage } from "./SafeImage";
 import { Reveal, SectionHeading } from "./ui";
 
 // A foto chega 12% maior e assenta em 1 quando o cartão sobe ao meio da tela; com movimento reduzido, a metade.
@@ -65,7 +65,7 @@ function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }
       className="w-full max-w-[28rem] sm:w-[calc((100%_-_2rem)/2)] sm:max-w-[23rem] lg:w-[calc((100%_-_5rem)/3)]"
     >
       <article data-testid="gastronomy-card" className="group flex h-full flex-col">
-        {item.image && <GastronomyPhoto image={item.image} position={item.imagePosition} />}
+        <GastronomyPhoto image={item.image} label={item.title} position={item.imagePosition} />
 
         <div className="flex flex-1 flex-col items-center pt-8 text-center">
           <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">{item.eyebrow}</p>
@@ -90,9 +90,19 @@ function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }
 
 /*
  * Foto com duas escalas em camadas separadas, para o transform de uma não disputar com o da outra:
- * a da rolagem (aqui, suavizada pela mola) e a do mouse (.card-photo, só com ponteiro fino, em index.css).
+ * a da rolagem (aqui, suavizada pela mola) e a do mouse (.card-photo, só com `hover: hover`, em index.css).
+ * A moldura existe sempre, com a mesma proporção: sem foto (image null) ela leva o quadro de reserva, e a linha não torce.
+ * Em telas baixas (celular deitado) a proporção é 4:3: com 4:5 a foto ficaria mais alta que a tela.
  */
-function GastronomyPhoto({ image, position }: { image: ImageRef; position?: string }) {
+function GastronomyPhoto({
+  image,
+  label,
+  position,
+}: {
+  image: ImageRef | null;
+  label: string;
+  position?: string;
+}) {
   const frameRef = useRef<HTMLDivElement>(null);
   const { amplitude } = useMotionLevel();
   // O zoom anda do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela.
@@ -104,16 +114,20 @@ function GastronomyPhoto({ image, position }: { image: ImageRef; position?: stri
     <div
       ref={frameRef}
       data-testid="gastronomy-photo"
-      className="relative aspect-[4/3] overflow-hidden bg-graphite sm:aspect-[4/5]"
+      className="relative aspect-[4/3] overflow-hidden bg-graphite sm:aspect-[4/5] [@media(max-height:500px)]:aspect-[4/3]"
     >
       <motion.div data-testid="gastronomy-zoom" style={{ scale }} className="absolute inset-0 will-change-transform">
-        <SafeImage
-          src={image.src}
-          alt={image.alt}
-          objectPosition={position}
-          sizes="(min-width: 1024px) 368px, (min-width: 640px) 50vw, 100vw"
-          className="card-photo h-full w-full"
-        />
+        {image ? (
+          <SafeImage
+            src={image.src}
+            alt={image.alt}
+            objectPosition={position}
+            sizes="(min-width: 1024px) 368px, (min-width: 640px) 50vw, 100vw"
+            className="card-photo h-full w-full"
+          />
+        ) : (
+          <Placeholder label={label} />
+        )}
       </motion.div>
     </div>
   );

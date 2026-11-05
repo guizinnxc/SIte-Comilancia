@@ -47,7 +47,7 @@ export function SafeImage({
   );
 }
 
-function Placeholder({ label }: { label: string }) {
+export function Placeholder({ label }: { label: string }) {
   return (
     <div
       role="img"

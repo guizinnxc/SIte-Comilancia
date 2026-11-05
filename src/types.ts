@@ -13,7 +13,7 @@ export interface GastronomyItem {
   eyebrow: string;
   title: string;
   description: string;
-  // null enquanto a categoria não tiver fotografia oficial: o texto é exibido sem quadro.
+  // null enquanto a categoria não tiver fotografia oficial: o cartão mantém a moldura, com o quadro de reserva.
   image: ImageRef | null;
   // Posição do enquadramento da fotografia (object-position), para valorizar o prato.
   imagePosition?: string;
