@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { amostrarSalto, esperarDeslize, noHorizontalOverflow, openSite, scrollToSection } from "./helpers";
+import { expectGlide, noHorizontalOverflow, openSite, sampleScrollJump, scrollToSection } from "./helpers";
 
 const readTransform = (page: Page) =>
   page.getByTestId("marquee-track").evaluate((el) => getComputedStyle(el).transform);
@@ -298,9 +298,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         const topo = foto.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: topo - window.innerHeight * 0.75, behavior: "instant" });
       });
-      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"]', "recorteTopo"), 4);
-      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"] > div', "escala"), 0.004, 4);
-      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"] .absolute', "y"), 1);
+      expectGlide(await sampleScrollJump(page, '[data-testid="story-photo"]', "recorteTopo"), 4);
+      expectGlide(await sampleScrollJump(page, '[data-testid="story-photo"] > div', "escala"), 0.004, 4);
+      expectGlide(await sampleScrollJump(page, '[data-testid="story-photo"] .absolute', "y"), 1);
     });
   });
 }

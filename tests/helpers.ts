@@ -21,7 +21,7 @@ type Salto = { antes: number; amostras: number[]; final: number };
  * número do primeiro elemento do seletor: o deslocamento vertical, a escala ou o topo do recorte (`inset()`).
  * Antes do salto e no fim espera o valor parar, para comparar o caminho com o ponto de chegada.
  */
-export const amostrarSalto = (page: Page, seletor: string, leitura: "y" | "escala" | "recorteTopo", salto = 100) =>
+export const sampleScrollJump = (page: Page, seletor: string, leitura: "y" | "escala" | "recorteTopo", salto = 100) =>
   page.evaluate(
     async ({ seletor, leitura, salto }): Promise<Salto> => {
       const alvo = document.querySelector<HTMLElement>(seletor)!;
@@ -61,7 +61,7 @@ export const amostrarSalto = (page: Page, seletor: string, leitura: "y" | "escal
  * O salto virou deslize: o valor andou mais que `passoMinimo`, passou por vários valores no caminho, o primeiro quadro
  * fez menos de 60% do trajeto e nenhum quadro passou do ponto de chegada.
  */
-export function esperarDeslize({ antes, amostras, final }: Salto, passoMinimo: number, casas = 2) {
+export function expectGlide({ antes, amostras, final }: Salto, passoMinimo: number, casas = 2) {
   const passo = Math.abs(final - antes);
   expect(passo).toBeGreaterThan(passoMinimo);
   expect(new Set(amostras.map((valor) => valor.toFixed(casas))).size).toBeGreaterThanOrEqual(6);

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { restaurant } from "../src/content/site";
-import { amostrarSalto, esperarDeslize, openSite, scrollToSection } from "./helpers";
+import { expectGlide, openSite, sampleScrollJump, scrollToSection } from "./helpers";
 
 const cursor = (page: import("@playwright/test").Page) => page.getByTestId("gallery-cursor");
 const firstParallax = (page: import("@playwright/test").Page) =>
@@ -92,6 +92,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       .locator("#galeria li button")
       .first()
       .evaluate((botao) => botao.scrollIntoView({ block: "center", behavior: "instant" }));
-    esperarDeslize(await amostrarSalto(page, "#galeria li button [data-parallax]", "y"), 1);
+    // Salto de 200 px: o parallax da galeria é curto (±5% da camada, metade com movimento reduzido), e o passo
+    // de 100 px daria só 1 a 2 px no modo reduzido.
+    expectGlide(await sampleScrollJump(page, "#galeria li button [data-parallax]", "y", 200), 1);
   });
 }

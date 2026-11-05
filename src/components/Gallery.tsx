@@ -301,11 +301,20 @@ const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function Gallery
   useEffect(() => {
     const button = buttonRef.current;
     if (!button || parallax === 0) return;
-    return scroll((value: number) => progress.set(value), {
-      target: button,
-      offset: ["start end", "end start"],
-    });
-  }, [parallax, progress]);
+    // A primeira leitura é a posição atual da foto (ao montar, ao trocar o filtro ou ao alargar a tela): a mola salta
+    // direto para ela, sem a foto escorregar do meio até o lugar certo. Daí em diante, cada passo da rolagem desliza.
+    let first = true;
+    return scroll(
+      (value: number) => {
+        if (first) {
+          first = false;
+          smoothProgress.jump(value);
+        }
+        progress.set(value);
+      },
+      { target: button, offset: ["start end", "end start"] },
+    );
+  }, [parallax, progress, smoothProgress]);
   // Com redução de movimento ou sem IntersectionObserver, a fotografia aparece diretamente.
   const shown = reduce || !canObserve || revealAt !== undefined;
   const transition = reduce ? { duration: 0 } : { duration: REVEAL_DURATION, delay: revealAt ?? 0, ease: EASE };
