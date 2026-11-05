@@ -24,6 +24,39 @@ const scrollHeroTo = (page: Page, progress: number) =>
     window.scrollTo({ top: hero.offsetTop + share * (hero.offsetHeight - window.innerHeight), behavior: "instant" });
   }, progress);
 
+/* Escala atual da moldura do vídeo, lida da matriz do transform. */
+const frameScale = (page: Page) =>
+  page.getByTestId("hero-frame").evaluate((element) => {
+    const transform = getComputedStyle(element).transform;
+    return transform === "none" ? 1 : new DOMMatrix(transform).a;
+  });
+
+/*
+ * Leva a rolagem a uma fração do recolhimento, espera assentar e dá um salto instantâneo de 100 px.
+ * Devolve a escala antes do salto, a de cada quadro nos ~900 ms seguintes e o progresso final.
+ */
+const jumpAndSample = (page: Page, start: number) =>
+  page.evaluate(async (share) => {
+    const hero = document.getElementById("inicio")!;
+    const frame = document.querySelector<HTMLElement>('[data-testid="hero-frame"]')!;
+    const read = () => {
+      const transform = getComputedStyle(frame).transform;
+      return transform === "none" ? 1 : new DOMMatrix(transform).a;
+    };
+    const span = hero.offsetHeight - window.innerHeight;
+    window.scrollTo({ top: hero.offsetTop + share * span, behavior: "instant" });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const before = read();
+    window.scrollTo({ top: window.scrollY + 100, behavior: "instant" });
+    const samples: number[] = [];
+    const startedAt = performance.now();
+    while (performance.now() - startedAt < 900) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      samples.push(read());
+    }
+    return { before, samples, progress: (window.scrollY - hero.offsetTop) / span };
+  }, start);
+
 /* O tempo do vídeo anda entre duas leituras com 1 s de intervalo. */
 async function expectVideoPlaying(page: Page) {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -162,7 +195,48 @@ test.describe("recolhimento", () => {
     expect(Math.max(...(await overlayOpacities()))).toBeLessThan(0.5);
     expect(await effectiveOpacity(page.getByTestId("hero-shade"))).toBeLessThanOrEqual(0.15);
   });
+
+  test("voltar ao topo de uma vez devolve o vídeo inteiro", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    await scrollToSection(page, "contato");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+    // A suavização ainda está a caminho do fim do recolhimento quando o alvo muda: tem que voltar ao vídeo inteiro.
+    await expect.poll(() => frameScale(page)).toBeCloseTo(1, 3);
+    await expect.poll(() => effectiveOpacity(page.locator("#inicio h1"))).toBeGreaterThan(0.99);
+  });
 });
+
+/*
+ * A roda do mouse rola em degraus de ~100 px, e no Windows com animações desligadas o Chrome nem os suaviza.
+ * Um salto desses não pode virar um degrau na moldura do vídeo: o recolhimento desliza até o novo ponto, sem passar dele.
+ */
+for (const [reducedMotion, amplitude] of [
+  ["no-preference", 1],
+  ["reduce", 0.5],
+] as const) {
+  test.describe(`suavização do recolhimento (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion } });
+
+    test("um salto de 100 px na rolagem vira um deslize", async ({ page }) => {
+      await openSite(page);
+      const { before, samples, progress } = await jumpAndSample(page, 0.3);
+      const expected = 1 - 0.14 * amplitude * progress;
+      const step = Math.abs(expected - before);
+
+      expect(step).toBeGreaterThan(0.005);
+      // Passa por vários valores intermediários, em vez de ir de um quadro para o outro.
+      expect(new Set(samples.map((value) => value.toFixed(4))).size).toBeGreaterThanOrEqual(6);
+      // O primeiro quadro anda menos de 60% do salto.
+      expect(Math.abs(samples[0]! - before)).toBeLessThan(0.6 * step);
+      // Chega ao valor da nova posição, sem passar do ponto no caminho.
+      expect(Math.abs(samples.at(-1)! - expected)).toBeLessThan(0.001);
+      expect(Math.min(...samples)).toBeGreaterThanOrEqual(expected - 0.0005);
+    });
+  });
+}
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test.describe(`teclado no Hero (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, () => {

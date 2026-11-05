@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { images, restaurant } from "../content/site";
 import { heroVideo } from "../content/images";
-import { EASE, riseItem, staggerContainer } from "../lib/motion";
+import { EASE, riseItem, SCROLL_SPRING, staggerContainer } from "../lib/motion";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { useVideoPause } from "../lib/useVideoPause";
@@ -92,15 +92,18 @@ export function Hero() {
 
   // A seção é mais alta que a tela e o conteúdo fica preso: o progresso vai de 0 a 1 enquanto ele está fixo.
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const frameScale = useTransform(scrollYProgress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
+  // A roda do mouse rola em degraus de ~100 px (o Chrome sem animações do sistema nem os suaviza): a mola faz
+  // o recolhimento deslizar entre eles, sem passar do ponto. Tudo o que acompanha a rolagem deriva dela.
+  const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  const frameScale = useTransform(progress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
   const frameClip = useTransform(
-    scrollYProgress,
+    progress,
     [0, 1],
     ["inset(0px round 0px)", `inset(0px round ${FRAME_RADIUS * amplitude}px)`],
   );
-  const frameShade = useTransform(scrollYProgress, [0, 1], [0, FRAME_SHADE]);
-  const copyY = useTransform(scrollYProgress, [0, 1], ["0%", `${-24 * amplitude}%`]);
-  const copyOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
+  const frameShade = useTransform(progress, [0, 1], [0, FRAME_SHADE]);
+  const copyY = useTransform(progress, [0, 1], ["0%", `${-24 * amplitude}%`]);
+  const copyOpacity = useTransform(progress, [0, 0.6], [1, 0]);
 
   // Teclado: o texto some com a rolagem, então quem chega a ele pelo Tab (inclusive voltando com Shift+Tab)
   // é levado de volta ao topo do Hero, onde o texto aparece inteiro.
@@ -125,7 +128,12 @@ export function Hero() {
   return (
     <section id="inicio" ref={ref} data-testid="hero" className="relative h-[170svh] bg-ink text-cream">
       <div className="sticky top-0 flex h-[100svh] items-center justify-center">
-        {/* Moldura do vídeo: ao rolar, encolhe, arredonda os cantos e escurece enquanto a próxima seção sobe. */}
+        {/*
+         * Moldura do vídeo: ao rolar, encolhe, arredonda os cantos e escurece enquanto a próxima seção sobe.
+         * A mola muda esses valores a cada quadro, então cada camada que muda (moldura, conteúdo, sobreposição, sombra e
+         * texto) tem a sua (will-change) e muda só por transform/opacity: o vídeo e os degradês não são repintados.
+         * Só o clip-path dos cantos ainda repinta a moldura; por isso o conteúdo dentro dela fica numa camada à parte.
+         */}
         <motion.div
           data-testid="hero-frame"
           style={{ scale: frameScale, clipPath: frameClip }}
@@ -135,7 +143,7 @@ export function Hero() {
             initial={reduced ? false : { scale: 1.12 }}
             animate={{ scale: 1 }}
             transition={{ duration: 2.6, ease: EASE }}
-            className="absolute inset-0"
+            className="absolute inset-0 will-change-transform"
           >
             {failed ? (
               <SafeImage
@@ -182,7 +190,7 @@ export function Hero() {
            * Sobreposição escura: legibilidade sem apagar a cena; mais intensa nas bordas e na parte inferior.
            * Ela existe por causa do texto, então sai junto com ele ao rolar, e o vídeo clareia dentro da moldura.
            */}
-          <motion.div style={{ opacity: copyOpacity }} className="pointer-events-none absolute inset-0">
+          <motion.div style={{ opacity: copyOpacity }} className="pointer-events-none absolute inset-0 will-change-[opacity]">
             <div data-hero-overlay className="absolute inset-0 bg-ink/55" />
             <div data-hero-overlay className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-ink/40" />
             <div
@@ -193,7 +201,11 @@ export function Hero() {
           {/* No celular, o vídeo traz o @ do Instagram no terço superior: uma faixa mais escura o deixa discreto. */}
           <div className="pointer-events-none absolute inset-x-0 top-[14%] h-[30%] bg-gradient-to-b from-transparent via-ink/60 to-transparent md:hidden" />
           <div className="film-grain absolute inset-0" />
-          <motion.div data-testid="hero-shade" style={{ opacity: frameShade }} className="pointer-events-none absolute inset-0 bg-ink" />
+          <motion.div
+            data-testid="hero-shade"
+            style={{ opacity: frameShade }}
+            className="pointer-events-none absolute inset-0 bg-ink will-change-[opacity]"
+          />
         </motion.div>
 
         {/*
@@ -224,7 +236,7 @@ export function Hero() {
         <motion.div
           onFocus={showCopy}
           style={{ y: copyY, opacity: copyOpacity }}
-          className="relative mx-auto w-full max-w-5xl px-6 pb-20 pt-24 text-center md:px-10"
+          className="relative mx-auto w-full max-w-5xl px-6 pb-20 pt-24 text-center will-change-[transform,opacity] md:px-10"
         >
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.p
