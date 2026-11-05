@@ -350,3 +350,54 @@ test.describe("vídeo fora da tela", () => {
     await expect.poll(() => isPaused(page), { timeout: 8000 }).toBe(false);
   });
 });
+
+test("recarregar no meio do Hero já mostra a moldura no tamanho certo, sem encolher", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await scrollHeroTo(page, 0.5);
+  await page.waitForTimeout(1500);
+
+  // Depois do reload, anota a escala da moldura (e a rolagem) a cada quadro, a partir do primeiro em que ela existe.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __amostras: { t: number; escala: number; y: number }[] };
+    w.__amostras = [];
+    const inicio = performance.now();
+    const tick = () => {
+      const frame = document.querySelector('[data-testid="hero-frame"]');
+      if (frame) {
+        const transform = getComputedStyle(frame).transform;
+        w.__amostras.push({
+          t: performance.now() - inicio,
+          escala: transform === "none" ? 1 : new DOMMatrix(transform).a,
+          y: window.scrollY,
+        });
+      }
+      if (performance.now() - inicio < 2500) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.reload();
+  await page.waitForSelector("#contato");
+  await page.waitForTimeout(2000);
+
+  const { amostras, progresso } = await page.evaluate(() => {
+    const hero = document.getElementById("inicio")!;
+    const w = window as unknown as { __amostras: { t: number; escala: number; y: number }[] };
+    return {
+      amostras: w.__amostras,
+      progresso: (window.scrollY - hero.offsetTop) / (hero.offsetHeight - window.innerHeight),
+    };
+  });
+  // O Chrome restaura a rolagem no reload; sem isso o teste não provaria nada.
+  expect(progresso).toBeGreaterThan(0.4);
+  expect(amostras.length).toBeGreaterThan(10);
+
+  const esperado = 1 - 0.14 * progresso;
+  // Os dois primeiros quadros (~60 ms) podem ainda mostrar o tamanho cheio: o estilo só chega ao DOM um quadro depois
+  // do primeiro render. O defeito era um deslize de ~0,6 s a partir daí, e esse não pode aparecer.
+  const inicio = amostras[0]!.t;
+  const primeiros = amostras.filter((amostra) => amostra.t >= inicio + 60 && amostra.t < inicio + 300);
+  expect(primeiros.length).toBeGreaterThan(5);
+  for (const amostra of primeiros) expect(amostra.escala).toBeLessThanOrEqual(esperado + 0.005);
+  expect(Math.abs(amostras[amostras.length - 1]!.escala - esperado)).toBeLessThan(0.002);
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -95,6 +95,17 @@ export function Hero() {
   // A roda do mouse rola em degraus de ~100 px (o Chrome sem animações do sistema nem os suaviza): a mola faz
   // o recolhimento deslizar entre eles, sem passar do ponto. Tudo o que acompanha a rolagem deriva dela.
   const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  // A mola nasce em 0. Ao recarregar com o Hero já rolado, ela salta uma vez, ao montar, direto para a posição real:
+  // sem isso a moldura partiria do tamanho cheio e deslizaria até o ponto certo. Depois disso, a suavização é normal.
+  // O useScroll só mede um quadro depois, então o progresso é calculado aqui mesmo (do início da seção na borda de
+  // cima até o fim dela na borda de baixo, como no offset dele).
+  useLayoutEffect(() => {
+    const section = ref.current;
+    if (!section) return;
+    const span = section.offsetHeight - window.innerHeight;
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    if (span > 0) progress.jump(Math.min(1, Math.max(0, (window.scrollY - top) / span)));
+  }, [progress]);
   const frameScale = useTransform(progress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
   const frameClip = useTransform(
     progress,
@@ -132,6 +143,8 @@ export function Hero() {
          * Moldura do vídeo: ao rolar, encolhe, arredonda os cantos e escurece enquanto a próxima seção sobe.
          * A mola muda esses valores a cada quadro, então cada camada que muda (moldura, conteúdo, sobreposição, sombra e
          * texto) tem a sua (will-change) e muda só por transform/opacity: o vídeo e os degradês não são repintados.
+         * Exceção de propósito: o invólucro do indicador de rolagem também muda de opacidade, mas sem will-change
+         * (a medida da Task 3 não mostrou ganho em promovê-lo a camada).
          * Só o clip-path dos cantos ainda repinta a moldura; por isso o conteúdo dentro dela fica numa camada à parte.
          */}
         <motion.div
