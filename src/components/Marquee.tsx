@@ -6,7 +6,6 @@ import {
   useScroll,
   useSpring,
   useTransform,
-  useVelocity,
   wrap,
 } from "framer-motion";
 import { restaurant } from "../content/site";
@@ -66,8 +65,9 @@ export function Marquee() {
   // Modo completo: posição própria do trilho, em px, sempre entre -largura e 0.
   const posicao = useMotionValue(0);
   const direcao = useRef(-1);
+  // A velocidade da rolagem só é lida dentro do laço de quadros abaixo: fora dele (faixa fora da tela ou movimento
+  // reduzido), nada a acompanha.
   const { scrollY } = useScroll();
-  const velocidade = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
   // O laço de quadros só existe com a faixa na tela e com movimento completo: fora disso, nada roda à toa.
   const visivel = useInView(faixa);
   const anda = visivel && !reduced;
@@ -76,11 +76,13 @@ export function Marquee() {
     if (!anda) return;
     let quadro = 0;
     let anterior: number | null = null;
+    // Velocidade da rolagem amortecida, para o impulso subir e cair sem trancos.
+    let atual = 0;
     const passo = (agora: number) => {
       // Limite de 40 ms por quadro: ao voltar de uma aba escondida, o letreiro não dá um salto.
       const delta = anterior === null ? 0 : Math.min(agora - anterior, 40);
       anterior = agora;
-      const atual = velocidade.get();
+      atual += (scrollY.getVelocity() - atual) * Math.min(1, delta / 60);
       if (atual > 20) direcao.current = -1;
       else if (atual < -20) direcao.current = 1;
       // Em repouso anda no ritmo base; a 375 px/s de rolagem chega a 2,5x.
@@ -92,7 +94,7 @@ export function Marquee() {
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [anda, posicao, velocidade]);
+  }, [anda, posicao, scrollY]);
 
   // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa, suavizado pela mola única dos efeitos de
   // rolagem (a roda do mouse rola aos saltos; o trilho desliza entre eles). Enquanto a faixa atravessa a tela, a
@@ -103,6 +105,15 @@ export function Marquee() {
     progressoSuave,
     (progresso) => -progresso * (window.innerHeight + (faixa.current?.offsetHeight ?? 0)) * PX_POR_PX_ROLADO,
   );
+
+  // Ao sair do movimento reduzido com a faixa à vista, o trilho continua de onde a rolagem o deixou, sem salto.
+  const eraReduzido = useRef(reduced);
+  useEffect(() => {
+    if (eraReduzido.current && !reduced && largura.current > 0) {
+      posicao.set(wrap(-largura.current, 0, xRolagem.get()));
+    }
+    eraReduzido.current = reduced;
+  }, [reduced, posicao, xRolagem]);
 
   return (
     <section

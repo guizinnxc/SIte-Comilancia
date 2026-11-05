@@ -15,9 +15,25 @@ export function OpenStatusBadge({
   const { level } = useMotionLevel();
   const [now, setNow] = useState(() => new Date());
 
+  // Atualiza na virada de cada minuto (o horário muda exatamente na hora cheia) e ao voltar para a aba.
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    const tick = () => {
+      const agora = new Date();
+      setNow(agora);
+      timer = window.setTimeout(tick, 60_000 - (agora.getTime() % 60_000) + 50);
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      window.clearTimeout(timer);
+      tick();
+    };
+    timer = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   const { open, label } = getOpenStatus(now, restaurant.hours);

@@ -99,12 +99,32 @@ export function Hero() {
   // sem isso a moldura partiria do tamanho cheio e deslizaria até o ponto certo. Depois disso, a suavização é normal.
   // O useScroll só mede um quadro depois, então o progresso é calculado aqui mesmo (do início da seção na borda de
   // cima até o fim dela na borda de baixo, como no offset dele).
+  // O curso é medido pela altura do quadro fixo (100svh), e não pela da janela: no celular, com a barra do
+  // navegador recolhida, as duas diferem. Navegadores que restauram a rolagem depois de montar (Firefox, Safari)
+  // recebem o mesmo salto quando a página termina de carregar, se a pessoa ainda não mexeu em nada.
   useLayoutEffect(() => {
     const section = ref.current;
     if (!section) return;
-    const span = section.offsetHeight - window.innerHeight;
-    const top = section.getBoundingClientRect().top + window.scrollY;
-    if (span > 0) progress.jump(Math.min(1, Math.max(0, (window.scrollY - top) / span)));
+    const seed = () => {
+      const sticky = section.firstElementChild as HTMLElement | null;
+      const span = section.offsetHeight - (sticky?.offsetHeight ?? window.innerHeight);
+      const top = section.getBoundingClientRect().top + window.scrollY;
+      if (span > 0) progress.jump(Math.min(1, Math.max(0, (window.scrollY - top) / span)));
+    };
+    seed();
+    if (document.readyState === "complete") return;
+    let touched = false;
+    const touch = () => {
+      touched = true;
+    };
+    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    const onLoad = () => requestAnimationFrame(() => !touched && seed());
+    inputs.forEach((type) => window.addEventListener(type, touch, { passive: true, once: true }));
+    window.addEventListener("load", onLoad, { once: true });
+    return () => {
+      inputs.forEach((type) => window.removeEventListener(type, touch));
+      window.removeEventListener("load", onLoad);
+    };
   }, [progress]);
   const frameScale = useTransform(progress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
   const frameClip = useTransform(

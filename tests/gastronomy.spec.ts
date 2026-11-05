@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { noHorizontalOverflow, openSite, scrollToSection } from "./helpers";
+import { noHorizontalOverflow, openSite, scaleOf, scrollToSection } from "./helpers";
 
 const cards = (page: Page) => page.locator('[data-testid="gastronomy-card"]');
 const photos = (page: Page) => page.locator('[data-testid="gastronomy-photo"]');
@@ -31,13 +31,6 @@ async function settled(page: Page) {
     })
     .toBe(true);
 }
-
-/* Escala de um elemento, lida da matriz do transform. */
-const scaleOf = (locator: Locator) =>
-  locator.evaluate((element) => {
-    const transform = getComputedStyle(element).transform;
-    return transform === "none" ? 1 : new DOMMatrix(transform).a;
-  });
 
 /* Topo da primeira foto na borda de baixo da tela (início do zoom) ou centro dela no meio da tela (fim). */
 const placePhoto = (page: Page, where: "entrando" | "meio") =>

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openSite, scrollToSection } from "./helpers";
+import { frameScale, openSite, scrollHeroTo, scrollToSection } from "./helpers";
 
 const video = (page: Page) => page.locator("#inicio video");
 const toggle = (page: Page) => page.getByTestId("video-toggle");
@@ -15,20 +15,6 @@ const effectiveOpacity = (locator: Locator) =>
       opacity *= Number(getComputedStyle(node).opacity);
     }
     return opacity;
-  });
-
-/* Leva a rolagem a uma fração do recolhimento do Hero (0 no topo, 1 no fim do trecho fixo). */
-const scrollHeroTo = (page: Page, progress: number) =>
-  page.evaluate((share) => {
-    const hero = document.getElementById("inicio")!;
-    window.scrollTo({ top: hero.offsetTop + share * (hero.offsetHeight - window.innerHeight), behavior: "instant" });
-  }, progress);
-
-/* Escala atual da moldura do vídeo, lida da matriz do transform. */
-const frameScale = (page: Page) =>
-  page.getByTestId("hero-frame").evaluate((element) => {
-    const transform = getComputedStyle(element).transform;
-    return transform === "none" ? 1 : new DOMMatrix(transform).a;
   });
 
 /*

@@ -36,7 +36,10 @@ export function getOpenStatus(
   timeZone: string = DEFAULT_TIME_ZONE,
 ): { open: boolean; label: string } {
   const current = minutesInZone(now, timeZone);
-  const open = current >= toMinutes(hours.opensAt) && current < toMinutes(hours.closesAt);
+  const opens = toMinutes(hours.opensAt);
+  const closes = toMinutes(hours.closesAt);
+  // Horário que vira a meia-noite (ex.: 18:00 às 01:00): aberto depois da abertura ou antes do fechamento.
+  const open = closes > opens ? current >= opens && current < closes : current >= opens || current < closes;
   return open
     ? { open, label: `Aberto agora · até ${formatHour(hours.closesAt)}` }
     : { open, label: `Fechado agora · abre às ${formatHour(hours.opensAt)}` };

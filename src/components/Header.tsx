@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll } from "framer-motion";
 import { navigation, restaurant } from "../content/site";
+import { headerOffset } from "../lib/headerOffset";
 import { EASE } from "../lib/motion";
 import { trapTab } from "../lib/trapTab";
 import { useMediaQuery } from "../lib/useMediaQuery";
@@ -45,8 +46,7 @@ function hasReachedSection(id: string) {
   if (id === FIRST_SECTION) return window.scrollY <= 0;
   const element = document.getElementById(id);
   if (!element) return true;
-  const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  return Math.abs(element.getBoundingClientRect().top - offset) < 3;
+  return Math.abs(element.getBoundingClientRect().top - headerOffset()) < 3;
 }
 
 export function Header() {

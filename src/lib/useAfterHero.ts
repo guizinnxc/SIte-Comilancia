@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { headerOffset } from "./headerOffset";
 
 /*
  * Observa uma seção e avisa quando ela entra ou sai da tela. `onChange` recebe a entrada mais recente.
@@ -29,7 +30,7 @@ export function useAfterHero(): boolean {
   const [after, setAfter] = useState(false);
 
   useEffect(() => {
-    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const offset = headerOffset();
     return observeSection(
       "inicio",
       (entry) => setAfter(!entry.isIntersecting && entry.boundingClientRect.bottom <= offset),

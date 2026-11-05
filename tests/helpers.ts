@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /* Abre o site e espera o fim da página (#contato) existir. */
 export async function openSite(page: Page, hash = "") {
@@ -72,3 +72,20 @@ export function expectGlide({ antes, amostras, final }: Salto, passoMinimo: numb
     expect(valor).toBeLessThanOrEqual(Math.max(antes, final) + folga);
   }
 }
+
+/* Escala de um elemento, lida da matriz do transform (sem transform vale 1). */
+export const scaleOf = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const transform = getComputedStyle(element).transform;
+    return transform === "none" ? 1 : new DOMMatrix(transform).a;
+  });
+
+/* Escala atual da moldura do vídeo do Hero. */
+export const frameScale = (page: Page) => scaleOf(page.getByTestId("hero-frame"));
+
+/* Leva a rolagem a uma fração do recolhimento do Hero (0 no topo, 1 no fim do trecho fixo). */
+export const scrollHeroTo = (page: Page, progress: number) =>
+  page.evaluate((share) => {
+    const hero = document.getElementById("inicio")!;
+    window.scrollTo({ top: hero.offsetTop + share * (hero.offsetHeight - window.innerHeight), behavior: "instant" });
+  }, progress);
