@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useScroll, useTransform } from "framer-motion";
+import { animate, motion, useInView, useScroll, useSpring, useTransform } from "framer-motion";
 import { images, restaurant } from "../content/site";
+import { SCROLL_SPRING } from "../lib/motion";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { ParallaxImage, Reveal } from "./ui";
 
@@ -39,10 +40,12 @@ export function Story() {
   const foto = useRef<HTMLDivElement>(null);
   const fotoVisivel = useInView(foto, { once: true });
   // A cortina e o zoom andam com a entrada da foto; com movimento reduzido, a metade do caminho.
+  // A mola de rolagem do site faz os dois deslizarem entre os giros da roda, em vez de andarem aos saltos.
   const { scrollYProgress } = useScroll({ target: foto, offset: ["start end", "center center"] });
-  const topoDaCortina = useTransform(scrollYProgress, [0, 0.6], [100 * amplitude, 0]);
+  const progresso = useSpring(scrollYProgress, SCROLL_SPRING);
+  const topoDaCortina = useTransform(progresso, [0, 0.6], [100 * amplitude, 0]);
   const clipPath = useTransform(topoDaCortina, (topo) => `inset(${topo}% 0 0 0)`);
-  const zoom = useTransform(scrollYProgress, [0, 1], [1 + 0.15 * amplitude, 1]);
+  const zoom = useTransform(progresso, [0, 1], [1 + 0.15 * amplitude, 1]);
 
   return (
     <section id="historia" className="relative overflow-hidden bg-champagne py-28 text-ink md:py-44">

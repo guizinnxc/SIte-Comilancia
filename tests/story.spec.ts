@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { noHorizontalOverflow, openSite, scrollToSection } from "./helpers";
+import { amostrarSalto, esperarDeslize, noHorizontalOverflow, openSite, scrollToSection } from "./helpers";
 
 const readTransform = (page: Page) =>
   page.getByTestId("marquee-track").evaluate((el) => getComputedStyle(el).transform);
@@ -286,3 +286,21 @@ test("letreiro sem buraco a 2560 px", async ({ page }) => {
   const tela = await page.evaluate(() => document.documentElement.clientWidth);
   for (const largura of larguras) expect(largura).toBeGreaterThanOrEqual(tela);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test.describe(`foto da História na rolagem em degraus (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion } });
+
+    test("cortina, zoom e parallax da foto deslizam entre os degraus da rolagem", async ({ page }) => {
+      await openSite(page);
+      // Topo da foto a 3/4 da altura da janela: a cortina está no meio do caminho.
+      await page.getByTestId("story-photo").evaluate((foto) => {
+        const topo = foto.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: topo - window.innerHeight * 0.75, behavior: "instant" });
+      });
+      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"]', "recorteTopo"), 4);
+      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"] > div', "escala"), 0.004, 4);
+      esperarDeslize(await amostrarSalto(page, '[data-testid="story-photo"] .absolute', "y"), 1);
+    });
+  });
+}

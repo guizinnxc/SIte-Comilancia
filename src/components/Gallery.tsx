@@ -1,8 +1,8 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, scroll, useIsPresent, useMotionValue, useSpring } from "framer-motion";
+import { AnimatePresence, motion, scroll, useIsPresent, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { galleryPhotos as gallery } from "../content/images";
 import type { GalleryCategory, GalleryItem } from "../types";
-import { EASE } from "../lib/motion";
+import { EASE, SCROLL_SPRING } from "../lib/motion";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { trapTab } from "../lib/trapTab";
@@ -292,20 +292,20 @@ const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function Gallery
   const isPresent = useIsPresent();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // A imagem vai de +parallax a -parallax enquanto a foto cruza a janela. Sem parallax (telas estreitas), a foto
-  // nem acompanha a rolagem: a camada fica parada e nenhuma das fotos fica escutando a rolagem à toa.
-  const parallaxY = useMotionValue("0%");
+  // A imagem vai de +parallax a -parallax enquanto a foto cruza a janela, suavizada pela mola de rolagem do site para
+  // deslizar entre os giros da roda. Sem parallax (telas estreitas), a foto nem acompanha a rolagem: a camada fica
+  // parada e nenhuma das fotos fica escutando a rolagem à toa. O progresso começa no meio, onde o deslocamento é zero.
+  const progress = useMotionValue(0.5);
+  const smoothProgress = useSpring(progress, SCROLL_SPRING);
+  const parallaxY = useTransform(smoothProgress, (value) => (parallax === 0 ? "0%" : `${parallax * (1 - 2 * value)}%`));
   useEffect(() => {
     const button = buttonRef.current;
-    if (!button || parallax === 0) {
-      parallaxY.set("0%");
-      return;
-    }
-    return scroll((progress: number) => parallaxY.set(`${parallax * (1 - 2 * progress)}%`), {
+    if (!button || parallax === 0) return;
+    return scroll((value: number) => progress.set(value), {
       target: button,
       offset: ["start end", "end start"],
     });
-  }, [parallax, parallaxY]);
+  }, [parallax, progress]);
   // Com redução de movimento ou sem IntersectionObserver, a fotografia aparece diretamente.
   const shown = reduce || !canObserve || revealAt !== undefined;
   const transition = reduce ? { duration: 0 } : { duration: REVEAL_DURATION, delay: revealAt ?? 0, ease: EASE };

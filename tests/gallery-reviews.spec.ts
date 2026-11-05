@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { restaurant } from "../src/content/site";
-import { openSite, scrollToSection } from "./helpers";
+import { amostrarSalto, esperarDeslize, openSite, scrollToSection } from "./helpers";
 
 const cursor = (page: import("@playwright/test").Page) => page.getByTestId("gallery-cursor");
 const firstParallax = (page: import("@playwright/test").Page) =>
@@ -83,3 +83,15 @@ test("Avaliações convidam a avaliar", async ({ page }) => {
     restaurant.instagramUrl,
   );
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`parallax da galeria desliza entre os degraus da rolagem (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await openGallery(page);
+    await page
+      .locator("#galeria li button")
+      .first()
+      .evaluate((botao) => botao.scrollIntoView({ block: "center", behavior: "instant" }));
+    esperarDeslize(await amostrarSalto(page, "#galeria li button [data-parallax]", "y"), 1);
+  });
+}

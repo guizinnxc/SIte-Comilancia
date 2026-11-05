@@ -1,10 +1,10 @@
 import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { restaurant } from "../content/site";
 import { logo } from "../content/images";
-import { EASE } from "../lib/motion";
+import { EASE, SCROLL_SPRING } from "../lib/motion";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { SafeImage } from "./SafeImage";
 import { ArrowIcon } from "./Icons";
@@ -38,7 +38,10 @@ export function Reveal({
   );
 }
 
-/* Imagem com parallax discreto conforme a seção atravessa a tela. Com movimento reduzido, metade do curso. */
+/*
+ * Imagem com parallax discreto conforme a seção atravessa a tela, suavizado pela mola de rolagem do site.
+ * Com movimento reduzido, metade do curso.
+ */
 export function ParallaxImage({
   src,
   alt,
@@ -57,7 +60,8 @@ export function ParallaxImage({
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   // O curso vem em porcentagem (ex.: "-6%"); a amplitude reduzida encurta os dois extremos.
   const scaled = range.map((value) => `${parseFloat(value) * amplitude}${value.replace(/^-?[\d.]+/, "")}`);
-  const y = useTransform(scrollYProgress, [0, 1], scaled);
+  const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  const y = useTransform(progress, [0, 1], scaled);
 
   return (
     <div ref={ref} className={`relative overflow-hidden ${className}`}>
