@@ -393,11 +393,13 @@ test("recarregar no meio do Hero já mostra a moldura no tamanho certo, sem enco
   expect(amostras.length).toBeGreaterThan(10);
 
   const esperado = 1 - 0.14 * progresso;
-  // Os dois primeiros quadros (~60 ms) podem ainda mostrar o tamanho cheio: o estilo só chega ao DOM um quadro depois
-  // do primeiro render. O defeito era um deslize de ~0,6 s a partir daí, e esse não pode aparecer.
-  const inicio = amostras[0]!.t;
-  const primeiros = amostras.filter((amostra) => amostra.t >= inicio + 60 && amostra.t < inicio + 300);
-  expect(primeiros.length).toBeGreaterThan(5);
-  for (const amostra of primeiros) expect(amostra.escala).toBeLessThanOrEqual(esperado + 0.005);
+  // Os primeiros 1 a 3 quadros (até ~50 ms sob carga) ainda mostram o tamanho cheio: o estilo só chega ao DOM um
+  // quadro do Framer depois do primeiro render. Conta-se em quadros, não em milissegundos: a partir do primeiro
+  // quadro abaixo de 1 a escala já tem de estar no valor certo. Com o defeito antigo, esse primeiro valor seria
+  // ~0,999 e a escala deslizaria por ~0,6 s.
+  const primeiro = amostras.findIndex((amostra) => amostra.escala < 1);
+  expect(primeiro).toBeGreaterThanOrEqual(0);
+  expect(primeiro).toBeLessThan(8);
+  for (const amostra of amostras.slice(primeiro)) expect(amostra.escala).toBeLessThanOrEqual(esperado + 0.005);
   expect(Math.abs(amostras[amostras.length - 1]!.escala - esperado)).toBeLessThan(0.002);
 });
