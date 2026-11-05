@@ -175,6 +175,35 @@ Escolha: **A**.
   depois; auditoria de acessibilidade sem violações; sem rolagem lateral de 360 a 2560 px.
 - Typecheck e build sem avisos, com o JavaScript em até 114 kB gzip.
 
+## Medidas da fluidez
+
+Rolagem em degraus de 100 px (seis giros da roda, 120 ms entre eles) a 1440×900, mediana de 5 rodadas por modo,
+com o script de medida da Task 3 (trace do Chrome). Antes e depois são da Task 3; "final" é a rodada na branch
+inteira, com as correções da revisão geral.
+
+| Modo | Medida | Antes | Depois (Task 3) | Final na branch |
+|---|---|---|---|---|
+| completo | (a) quadros em que a escala mudou | 6 | 223 | 221 |
+| completo | (b) maior mudança de opacidade do título num quadro | 0,265 | 0,045 | 0,070 |
+| completo | (c) intervalos entre quadros > 25 ms | 3 | 2 | 3 |
+| completo | (d) ms de Paint/Raster/PrePaint/Layout/Commit | 90,1 | 124,0 | 144,5 |
+| reduzido | (a) | 6 | 142 | 138 |
+| reduzido | (b) | 0,265 | 0,035 | 0,035 |
+| reduzido | (c) | 2 | 1 | 0 |
+| reduzido | (d) | 36,3 | 91,8 | 105,1 |
+
+- **Por que (d) subiu:** o efeito agora é desenhado em ~140–220 quadros em vez de 6. O custo por quadro é pequeno
+  (~0,65 ms desses eventos por quadro que muda, no modo reduzido); o que cai é o que a pessoa vê: o salto por quadro
+  (de 0,265 para 0,035–0,07 de opacidade) e os quadros longos. Na comparação intercalada de Task 3 (CPU total de
+  renderizador, compositor, Viz e GPU), as camadas próprias (`will-change`) cortaram 30% (completo) e 10% (reduzido)
+  do CPU e 54% / 21% do CPU da thread de GPU em relação à mola sem camadas: completo 947 → 665 ms, reduzido
+  812 → 734 ms (antes da mola: 391 e 247 ms). O que sobra por quadro é o `clip-path` animado dos cantos.
+- A rodada final foi feita com a máquina em outra carga: (b) e (c) variam um pouco entre rodadas
+  (0,045 a 0,07; 0 a 3 quadros longos), sem mudar a conclusão.
+- **Ressalva de ambiente:** Chrome headless 156, composição por software, `requestAnimationFrame` a ~165 Hz (então
+  há mais quadros do que num monitor de 60 Hz) e máquina compartilhada. A sensação real precisa ser conferida no
+  Windows do dono (com movimento reduzido ligado e a roda sem suavização) e num celular.
+
 ## Deixado para quem constrói
 
 - Valores finos (espaços, tamanhos exatos, constantes da mola) dentro das faixas acima, medindo no navegador.
