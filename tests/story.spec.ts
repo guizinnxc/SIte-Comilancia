@@ -89,7 +89,8 @@ test.describe("movimento completo", () => {
     await mostrarLetreiro(page);
     await page.waitForTimeout(800);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForTimeout(800);
+    // A troca aconteceu: no modo completo o trilho nunca para, no reduzido (sem rolagem) ele para.
+    await letreiroParado(page);
 
     // O trilho segue cobrindo a faixa de ponta a ponta: começa à esquerda da tela e termina à direita dela.
     const { left, right, tela } = await page.getByTestId("marquee-track").evaluate((el) => {
