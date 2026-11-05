@@ -34,15 +34,17 @@ Na ordem da página (`src/App.tsx`):
   "Buffet a quilo", "Culinária japonesa", "Sobremesas", "Desde 1991" e "Miguel Pereira" em caixa-alta pequena,
   espaçada, separados por pontinhos dourados e com filetes finos nas bordas de cima e de baixo da faixa. Anda
   devagar sozinha (cerca de 40 px/s) e acelera de leve com a rolagem (até 2,5 vezes).
-- **Nossa História** (`Story.tsx`): foto revelada por cortina conforme a rolagem, com parallax, e o selo
-  "Desde 1991" que conta até o ano.
+- **Nossa História** (`Story.tsx`): foto revelada por cortina conforme a rolagem, com zoom e parallax, e o selo
+  "Desde 1991" que conta até o ano. Cortina, zoom e parallax usam a mesma mola de rolagem do Hero e deslizam
+  entre os giros da roda do mouse.
 - **Gastronomia** (`Gastronomy.tsx`): "O que vai ser hoje?". Três cartões centralizados, com a foto em cima e
   o texto embaixo, sem setas e sem deslizar de lado: uma coluna até 639 px (fotos 4:3), duas colunas de 640 a
   1023 px (cartões de até 23 rem, com o terceiro sozinho e centralizado) e três colunas a partir de 1024 px;
   de 640 px para cima as fotos são 4:5, exceto em telas baixas (celular deitado, até 500 px de altura), onde
   voltam a 4:3. A foto dá um zoom leve (1,12 → 1) ao entrar na tela; com o mouse, o cartão ainda dá 1,03 de
   zoom ao passar o cursor.
-- **Galeria** (`Gallery.tsx`): filtros, mosaico com parallax interno, etiqueta "Ver" que segue o mouse e lightbox.
+- **Galeria** (`Gallery.tsx`): filtros, mosaico com parallax interno (suavizado pela mesma mola, só no desktop),
+  etiqueta "Ver" que segue o mouse e lightbox.
 - **Avaliações** (`Reviews.tsx`): enquanto não há avaliações reais, um convite "Já sentou à nossa mesa?" com os
   botões para avaliar e para o Instagram.
 - **Localização** (`Location.tsx`): endereço, horário com o selo de funcionamento, telefone e o mapa (com um
@@ -97,9 +99,9 @@ terminal; `Remove-Item Env:BASE_URL` volta à porta 5199).
 | `tests/foundations.spec.ts` | `getOpenStatus` (bordas do horário no fuso de São Paulo), remoção da Sacramento, movimento reduzido ligado com o site aberto (a troca ao vivo confere a escala final do recolhimento do Hero, 0,86 ↔ 0,93) |
 | `tests/assets.spec.ts` | Vídeos e pôsteres do Hero existem e são leves |
 | `tests/hero.spec.ts` | Vídeo tocando com e sem movimento reduzido, botão de pausa (com e sem `localStorage`), autoplay bloqueado, pausa fora da tela, link direto para `#contato` sem tocar o vídeo, recolhimento (com a sobreposição saindo junto com o texto), um salto de 100 px de rolagem vira deslize, com e sem movimento reduzido, e voltar ao topo restaura o vídeo inteiro, Shift+Tab de volta ao texto, indicador de rolagem no celular deitado, selo, links diretos |
-| `tests/story.spec.ts` | Letreiro (anda sozinho a cerca de 40 px/s, parado fora da tela; discreto, com até 13 px, caixa-alta, sem "✦", faixa de até 64/56 px e os cinco termos em ordem; sem vão em 2560 px; com movimento reduzido, parado sem rolagem e deslizando entre os passos dela; a troca do ajuste ao vivo não deixa vão), cortina e parallax da História, contagem do ano |
+| `tests/story.spec.ts` | Letreiro (anda sozinho a cerca de 40 px/s, parado fora da tela; discreto, com até 13 px, caixa-alta, sem "✦", faixa de até 64/56 px e os cinco termos em ordem; sem vão em 2560 px; com movimento reduzido, parado sem rolagem e deslizando entre os passos dela; a troca do ajuste ao vivo não deixa vão), cortina e parallax da História (e o deslize de cortina, zoom e parallax num salto de 100 px, com e sem movimento reduzido), contagem do ano |
 | `tests/gastronomy.spec.ts` | Uma fileira de três cartões centralizados em 1440, 1920 e 2560 px, fotos menores, sem setas nem rolagem horizontal, 2+1 no tablet (768 e 1000 px), uma coluna no celular, zoom da foto ao rolar (com movimento completo, reduzido e trocado ao vivo), zoom ao passar o mouse, Tab pelos três CTAs, foto que não carrega, e prato sem foto, sem quebrar o layout, CTAs e link direto |
-| `tests/gallery-reviews.spec.ts` | Parallax da galeria (anda no desktop, parado no celular), etiqueta "Ver", convite das Avaliações |
+| `tests/gallery-reviews.spec.ts` | Parallax da galeria (anda no desktop, parado no celular, desliza num salto de 100 px com e sem movimento reduzido), etiqueta "Ver", convite das Avaliações |
 | `tests/header-location.spec.ts` | Barra de progresso, menu, destaque do menu, mapa com placeholder, selo na Localização |
 | `tests/conversion.spec.ts` | Barra de ação do celular e WhatsApp flutuante do desktop (que sai da frente do "Voltar ao topo") |
 | `tests/responsive.spec.ts` | De 360 a 1920 px (e 375 × 640 e 844 × 390), com e sem movimento reduzido: sem rolagem lateral e áreas de toque de 44 px |

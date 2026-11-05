@@ -44,7 +44,9 @@ hoje. Agora o pedido é deixá-lo mais calmo e refinado, sem perder a sensação
 ## Não objetivos
 
 - Mudar textos, pratos, CTAs, links, cores, SEO, JSON-LD ou horários.
-- Suavizar os efeitos de rolagem da História e da Galeria (fica como sugestão no relatório final).
+- Suavizar os efeitos de rolagem da História e da Galeria (fica como sugestão no relatório final). Feito depois, a
+  pedido do dono, na branch `feat/suavizar-historia-galeria`: cortina, zoom e parallax da História e parallax da
+  Galeria passam a usar o `SCROLL_SPRING`.
 - Mudar o Hero além da fluidez: texto, botões, selo, pausa e vídeo continuam.
 
 ## Antiobjetivos (seria um fracasso mesmo funcionando)
