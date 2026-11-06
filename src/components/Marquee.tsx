@@ -4,12 +4,11 @@ import {
   useInView,
   useMotionValue,
   useScroll,
-  useSpring,
   useTransform,
   wrap,
 } from "framer-motion";
 import { restaurant } from "../content/site";
-import { SCROLL_SPRING } from "../lib/motion";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
 
 const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${restaurant.foundedYear}`, "Miguel Pereira"];
@@ -100,7 +99,7 @@ export function Marquee() {
   // rolagem (a roda do mouse rola aos saltos; o trilho desliza entre eles). Enquanto a faixa atravessa a tela, a
   // rolagem percorre a altura da janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho).
   const { scrollYProgress } = useScroll({ target: faixa, offset: ["start end", "end start"] });
-  const progressoSuave = useSpring(scrollYProgress, SCROLL_SPRING);
+  const progressoSuave = useSmoothScroll(scrollYProgress);
   const xRolagem = useTransform(
     progressoSuave,
     (progresso) => -progresso * (window.innerHeight + (faixa.current?.offsetHeight ?? 0)) * PX_POR_PX_ROLADO,

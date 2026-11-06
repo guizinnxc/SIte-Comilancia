@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { gastronomy, menuCategories } from "../content/site";
 import type { GastronomyItem, ImageRef, MenuCategory } from "../types";
-import { SCROLL_SPRING } from "../lib/motion";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { ArrowIcon } from "./Icons";
 import { Placeholder, SafeImage } from "./SafeImage";
@@ -107,7 +107,7 @@ function GastronomyPhoto({
   const { amplitude } = useMotionLevel();
   // O zoom anda do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela.
   const { scrollYProgress } = useScroll({ target: frameRef, offset: ["start end", "center center"] });
-  const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  const progress = useSmoothScroll(scrollYProgress);
   const scale = useTransform(progress, [0, 1], [1 + ZOOM * amplitude, 1]);
 
   return (

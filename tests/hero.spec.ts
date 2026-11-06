@@ -389,3 +389,54 @@ test("recarregar no meio do Hero já mostra a moldura no tamanho certo, sem enco
   for (const amostra of amostras.slice(primeiro)) expect(amostra.escala).toBeLessThanOrEqual(esperado + 0.005);
   expect(Math.abs(amostras[amostras.length - 1]!.escala - esperado)).toBeLessThan(0.002);
 });
+
+/* Escala de cada canto côncavo da moldura, na ordem do DOM. */
+const cornerScales = (page: Page) =>
+  page.getByTestId("hero-corner").evaluateAll((corners) =>
+    corners.map((corner) => {
+      const transform = getComputedStyle(corner).transform;
+      return transform === "none" ? 1 : new DOMMatrix(transform).a;
+    }),
+  );
+
+for (const [reducedMotion, amplitude] of [
+  ["no-preference", 1],
+  ["reduce", 0.5],
+] as const) {
+  test.describe(`cantos da moldura (${reducedMotion === "reduce" ? "movimento reduzido" : "movimento completo"})`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion } });
+
+    test("os cantos arredondam por escala, sem clip-path na moldura", async ({ page }) => {
+      await openSite(page);
+      const frame = page.getByTestId("hero-frame");
+      await expect(page.getByTestId("hero-corner")).toHaveCount(4);
+      await expect(frame).toHaveCSS("clip-path", "none");
+      await expect.poll(() => cornerScales(page)).toEqual([0, 0, 0, 0]);
+
+      await scrollHeroTo(page, 1);
+      await expect
+        .poll(async () => (await cornerScales(page)).map((scale) => Number(scale.toFixed(2))))
+        .toEqual([amplitude, amplitude, amplitude, amplitude]);
+      await expect(frame).toHaveCSS("clip-path", "none");
+    });
+  });
+}
+
+test.describe("vídeo do Hero ao rolar a página", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("pré-carrega o vídeo inteiro e não o remonta ao ir ao rodapé e voltar", async ({ page }) => {
+    await openSite(page);
+    await expect(video(page)).toHaveAttribute("preload", "auto");
+    await video(page).evaluate((element) => {
+      (element as HTMLVideoElement & { __marcado?: boolean }).__marcado = true;
+    });
+    await scrollToSection(page, "contato");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(400);
+    expect(
+      await video(page).evaluate((element) => (element as HTMLVideoElement & { __marcado?: boolean }).__marcado),
+    ).toBe(true);
+  });
+});

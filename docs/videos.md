@@ -14,7 +14,9 @@ Cada vídeo tem um pôster, o primeiro quadro do vídeo já regravado (`heroVide
 | Desktop | `poster-desktop.webp` (960 × 540) |
 | Celular | `poster-celular.webp` (540 × 960) |
 
-O pôster serve de fundo enquanto o vídeo carrega, para o Hero não piscar. Os pôsteres ficam em `heroVideo`, fora de `images`, então não entram na regra "cada foto uma vez".
+O pôster serve de fundo enquanto o vídeo carrega, para o Hero não piscar. O vídeo usa `preload="auto"`: como é curto e leve, o navegador baixa o arquivo inteiro logo no início, e o loop não trava esperando dados.
+
+**Limite de resolução:** os originais recebidos têm 960 × 540 (desktop) e 540 × 960 (celular). Em telas grandes o vídeo é ampliado e fica um pouco mais macio; regravar em resolução maior não adianta, porque o detalhe não existe na origem. Para mais nitidez é preciso um original de resolução maior. Os pôsteres ficam em `heroVideo`, fora de `images`, então não entram na regra "cada foto uma vez".
 
 ## Movimento reduzido e falhas
 
