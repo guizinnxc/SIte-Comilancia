@@ -16,8 +16,8 @@ export default {
         champagne: "#E5D3B3",
       },
       fontFamily: {
-        serif: ['"Cormorant Garamond"', "Georgia", "serif"],
-        sans: ['"Manrope"', "system-ui", "sans-serif"],
+        serif: ['"Cormorant Garamond"', '"Cormorant Reserva"', "Georgia", "serif"],
+        sans: ['"Manrope"', '"Manrope Reserva"', "system-ui", "sans-serif"],
       },
       letterSpacing: {
         eyebrow: "0.28em",

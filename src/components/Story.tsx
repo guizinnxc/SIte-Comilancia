@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useScroll, useSpring, useTransform } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { animate, motion, useInView, useMotionValue, useScroll, useTransform } from "framer-motion";
 import { images, restaurant } from "../content/site";
-import { SCROLL_SPRING } from "../lib/motion";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { ParallaxImage, Reveal } from "./ui";
 
@@ -16,21 +16,23 @@ function FoundedYear({ ativo }: { ativo: boolean }) {
   const { level } = useMotionLevel();
   const reduced = level === "reduced";
   const alvo = Number(restaurant.foundedYear);
-  const [ano, setAno] = useState(reduced ? alvo : ANO_INICIAL);
+  // O ano vive num MotionValue: a contagem escreve direto no DOM, sem re-renderizar a seção a cada quadro.
+  const ano = useMotionValue(reduced ? alvo : ANO_INICIAL);
+  const anoArredondado = useTransform(ano, (valor) => Math.round(valor));
 
   useEffect(() => {
     if (reduced) {
-      setAno(alvo);
+      ano.set(alvo);
       return;
     }
     if (!ativo) return;
-    const contagem = animate(ANO_INICIAL, alvo, { duration: 1.4, ease: "easeOut", onUpdate: (valor) => setAno(Math.round(valor)) });
+    const contagem = animate(ano, alvo, { duration: 1.4, ease: "easeOut" });
     return () => contagem.stop();
-  }, [reduced, ativo, alvo]);
+  }, [reduced, ativo, alvo, ano]);
 
   return (
     <p data-testid="story-year" className="mt-1 font-serif text-5xl font-medium leading-none text-gold md:text-6xl">
-      {ano}
+      <motion.span>{anoArredondado}</motion.span>
     </p>
   );
 }
@@ -40,9 +42,9 @@ export function Story() {
   const foto = useRef<HTMLDivElement>(null);
   const fotoVisivel = useInView(foto, { once: true });
   // A cortina e o zoom andam com a entrada da foto; com movimento reduzido, a metade do caminho.
-  // A mola de rolagem do site faz os dois deslizarem entre os giros da roda, em vez de andarem aos saltos.
+  // Com mouse, a mola faz os dois deslizarem entre os giros da roda; no toque, seguem o dedo sem atraso.
   const { scrollYProgress } = useScroll({ target: foto, offset: ["start end", "center center"] });
-  const progresso = useSpring(scrollYProgress, SCROLL_SPRING);
+  const progresso = useSmoothScroll(scrollYProgress);
   const topoDaCortina = useTransform(progresso, [0, 0.6], [100 * amplitude, 0]);
   const clipPath = useTransform(topoDaCortina, (topo) => `inset(${topo}% 0 0 0)`);
   const zoom = useTransform(progresso, [0, 1], [1 + 0.15 * amplitude, 1]);

@@ -65,9 +65,11 @@ export function Header() {
   const clickedRef = useRef<string | null>(null);
   const releaseTimerRef = useRef<number | undefined>(undefined);
 
-  // Estado da rolagem e seção ativa. São poucas leituras por evento e o React ignora valores repetidos.
+  // Estado da rolagem e seção ativa. Os eventos são agrupados: no máximo uma leitura por quadro.
   useEffect(() => {
+    let quadro = 0;
     const update = () => {
+      quadro = 0;
       setScrolled(window.scrollY > SCROLL_THRESHOLD);
 
       const clicked = clickedRef.current;
@@ -78,12 +80,17 @@ export function Header() {
       setActive(readActiveSection());
     };
 
+    const agendar = () => {
+      if (!quadro) quadro = requestAnimationFrame(update);
+    };
+
     update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
     return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", agendar);
+      window.removeEventListener("resize", agendar);
+      cancelAnimationFrame(quadro);
       window.clearTimeout(releaseTimerRef.current);
     };
   }, []);
@@ -154,7 +161,7 @@ export function Header() {
         {/* Fundo sólido após a rolagem; no topo, só um degradê escuro discreto sobre o vídeo. */}
         <div
           aria-hidden="true"
-          className={`absolute inset-0 -z-10 border-b border-gold/15 bg-ink/95 backdrop-blur-md transition-opacity duration-[250ms] ease-editorial ${
+          className={`absolute inset-0 -z-10 border-b border-gold/15 bg-ink transition-opacity duration-[250ms] ease-editorial ${
             solid ? "opacity-100" : "opacity-0"
           }`}
         />

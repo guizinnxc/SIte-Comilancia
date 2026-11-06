@@ -1,10 +1,11 @@
 import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { restaurant } from "../content/site";
 import { logo } from "../content/images";
-import { EASE, SCROLL_SPRING } from "../lib/motion";
+import { EASE } from "../lib/motion";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { SafeImage } from "./SafeImage";
 import { ArrowIcon } from "./Icons";
@@ -60,7 +61,7 @@ export function ParallaxImage({
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   // O curso vem em porcentagem (ex.: "-6%"); a amplitude reduzida encurta os dois extremos.
   const scaled = range.map((value) => `${parseFloat(value) * amplitude}${value.replace(/^-?[\d.]+/, "")}`);
-  const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  const progress = useSmoothScroll(scrollYProgress);
   const y = useTransform(progress, [0, 1], scaled);
 
   return (

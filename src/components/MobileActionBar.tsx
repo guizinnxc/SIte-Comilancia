@@ -44,7 +44,7 @@ function ActionBar() {
       animate={reduce ? { opacity: 1 } : { y: 0 }}
       exit={reduce ? { opacity: 0 } : { y: "100%" }}
       transition={{ duration: 0.4, ease: EASE }}
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-gold/20 bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden [html[data-menu-open]_&]:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-30 border-t border-gold/20 bg-ink pb-[env(safe-area-inset-bottom)] md:hidden [html[data-menu-open]_&]:hidden ${
         isPresent ? "" : "pointer-events-none"
       }`}
     >

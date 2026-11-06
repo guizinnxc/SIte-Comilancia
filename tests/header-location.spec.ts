@@ -96,3 +96,31 @@ test.describe("localização", () => {
     await expect(page.locator('#contato [data-testid="open-status"]')).toBeVisible();
   });
 });
+
+test.describe("cabeçalho: custo por quadro", () => {
+  test("vários eventos de rolagem no mesmo quadro geram uma leitura só", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    await scrollToSection(page, "historia");
+    await page.waitForTimeout(300);
+
+    const leituras = await page.evaluate(async () => {
+      // Conta as leituras de posição de seções (as que o cabeçalho faz) num único quadro com 20 eventos.
+      const ids = new Set(["inicio", "historia", "gastronomia", "galeria", "avaliacoes", "localizacao", "contato"]);
+      const original = Element.prototype.getBoundingClientRect;
+      let total = 0;
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        if (ids.has(this.id)) total++;
+        return original.call(this);
+      };
+      for (let i = 0; i < 20; i++) window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      Element.prototype.getBoundingClientRect = original;
+      return total;
+    });
+
+    // Uma passada lê cada seção uma vez; 20 passadas leriam dezenas de vezes mais.
+    expect(leituras).toBeGreaterThan(0);
+    expect(leituras).toBeLessThanOrEqual(10);
+  });
+});

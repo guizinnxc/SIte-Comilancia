@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { images, restaurant } from "../content/site";
 import { heroVideo } from "../content/images";
-import { EASE, riseItem, SCROLL_SPRING, staggerContainer } from "../lib/motion";
+import { EASE, riseItem, staggerContainer } from "../lib/motion";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useVideoPause } from "../lib/useVideoPause";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { SafeImage } from "./SafeImage";
@@ -23,6 +24,15 @@ const FRAME_SCALE = 0.14;
 const FRAME_RADIUS = 28;
 // No fim do recolhimento a moldura escurece só um pouco: a sobreposição do texto já saiu e o vídeo aparece.
 const FRAME_SHADE = 0.15;
+
+// Cantos côncavos cor ink, um em cada canto da moldura: o círculo transparente fica no lado de dentro e o resto do
+// quadrado, na cor do fundo, desenha o arredondamento. Crescem por escala a partir do próprio canto, sem repintar.
+const CORNERS = [
+  { position: "left-0 top-0", origin: "0% 0%", center: "100% 100%" },
+  { position: "right-0 top-0", origin: "100% 0%", center: "0% 100%" },
+  { position: "bottom-0 left-0", origin: "0% 100%", center: "100% 0%" },
+  { position: "bottom-0 right-0", origin: "100% 100%", center: "0% 0%" },
+] as const;
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -94,7 +104,9 @@ export function Hero() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   // A roda do mouse rola em degraus de ~100 px (o Chrome sem animações do sistema nem os suaviza): a mola faz
   // o recolhimento deslizar entre eles, sem passar do ponto. Tudo o que acompanha a rolagem deriva dela.
-  const progress = useSpring(scrollYProgress, SCROLL_SPRING);
+  // Em telas de toque o próprio progresso vem de volta, sem mola: a rolagem nativa já é contínua.
+  const progress = useSmoothScroll(scrollYProgress);
+  const smoothed = progress !== scrollYProgress;
   // A mola nasce em 0. Ao recarregar com o Hero já rolado, ela salta uma vez, ao montar, direto para a posição real:
   // sem isso a moldura partiria do tamanho cheio e deslizaria até o ponto certo. Depois disso, a suavização é normal.
   // O useScroll só mede um quadro depois, então o progresso é calculado aqui mesmo (do início da seção na borda de
@@ -104,7 +116,8 @@ export function Hero() {
   // recebem o mesmo salto quando a página termina de carregar, se a pessoa ainda não mexeu em nada.
   useLayoutEffect(() => {
     const section = ref.current;
-    if (!section) return;
+    // Sem mola não há o que semear: o progresso já é a rolagem real.
+    if (!section || !smoothed) return;
     const seed = () => {
       const sticky = section.firstElementChild as HTMLElement | null;
       const span = section.offsetHeight - (sticky?.offsetHeight ?? window.innerHeight);
@@ -125,13 +138,9 @@ export function Hero() {
       inputs.forEach((type) => window.removeEventListener(type, touch));
       window.removeEventListener("load", onLoad);
     };
-  }, [progress]);
+  }, [progress, smoothed]);
   const frameScale = useTransform(progress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
-  const frameClip = useTransform(
-    progress,
-    [0, 1],
-    ["inset(0px round 0px)", `inset(0px round ${FRAME_RADIUS * amplitude}px)`],
-  );
+  const cornerScale = useTransform(progress, [0, 1], [0, amplitude]);
   const frameShade = useTransform(progress, [0, 1], [0, FRAME_SHADE]);
   const copyY = useTransform(progress, [0, 1], ["0%", `${-24 * amplitude}%`]);
   const copyOpacity = useTransform(progress, [0, 0.6], [1, 0]);
@@ -165,11 +174,11 @@ export function Hero() {
          * texto) tem a sua (will-change) e muda só por transform/opacity: o vídeo e os degradês não são repintados.
          * Exceção de propósito: o invólucro do indicador de rolagem também muda de opacidade, mas sem will-change
          * (a medida da Task 3 não mostrou ganho em promovê-lo a camada).
-         * Só o clip-path dos cantos ainda repinta a moldura; por isso o conteúdo dentro dela fica numa camada à parte.
+         * Os cantos arredondados são quatro quadradinhos cor ink que crescem por escala: nada na moldura é repintado.
          */}
         <motion.div
           data-testid="hero-frame"
-          style={{ scale: frameScale, clipPath: frameClip }}
+          style={{ scale: frameScale }}
           className="absolute inset-0 overflow-hidden bg-ink will-change-transform"
         >
           <motion.div
@@ -206,7 +215,7 @@ export function Hero() {
                   muted
                   loop
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   aria-hidden="true"
                   tabIndex={-1}
                   onPlaying={() => setPlayingSrc(src)}
@@ -239,6 +248,21 @@ export function Hero() {
             style={{ opacity: frameShade }}
             className="pointer-events-none absolute inset-0 bg-ink will-change-[opacity]"
           />
+          {CORNERS.map(({ position, origin, center }) => (
+            <motion.div
+              key={origin}
+              aria-hidden="true"
+              data-testid="hero-corner"
+              style={{
+                scale: cornerScale,
+                transformOrigin: origin,
+                width: FRAME_RADIUS,
+                height: FRAME_RADIUS,
+                background: `radial-gradient(circle at ${center}, transparent ${FRAME_RADIUS - 0.5}px, #080808 ${FRAME_RADIUS}px)`,
+              }}
+              className={`pointer-events-none absolute ${position} will-change-transform`}
+            />
+          ))}
         </motion.div>
 
         {/*

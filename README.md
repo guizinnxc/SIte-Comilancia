@@ -77,6 +77,22 @@ o site aberto.
   desliga a rolagem suave dos links. Os efeitos acima, feitos com Framer Motion, não dependem dessa regra:
   seguem o `useMotionLevel`.
 
+**Efeitos presos à rolagem.** Todos passam por `src/lib/useSmoothScroll.ts`. Com mouse ou trackpad, a rolagem
+anda em degraus, e uma mola curta transforma cada degrau num deslize. No toque (celular e tablet) a rolagem
+nativa já é contínua, então o efeito segue o dedo direto, sem mola.
+
+**Fluidez.** Para manter a rolagem leve, os cantos da moldura do Hero se arredondam por `transform` (sem
+redesenhar a moldura a cada quadro), e o cabeçalho e a barra de ação do celular usam fundo opaco, sem
+`backdrop-blur`. As fontes da web têm fontes de reserva com as mesmas medidas (`src/index.css`), então o texto
+não pula quando elas chegam. Para medir:
+
+```bash
+node scripts/medir-fluidez.mjs [endereço] [desktop|celular] [lentidão da CPU]
+```
+
+Exemplo: `node scripts/medir-fluidez.mjs http://localhost:5173/ celular 4`. O script rola do topo ao rodapé e de
+volta no Chrome instalado e relata quadros lentos, tarefas longas e o CLS. É emulação, não um aparelho real.
+
 As animações usam só `transform`, `opacity` e `clip-path`; links e botões têm área de toque de 44 px. A exceção
 aceita são os links do menu do cabeçalho no desktop: são mais baixos que 44 px, mas só aparecem a partir de
 1280 px, para uso com mouse (por isso `tests/responsive.spec.ts` confere só `main` e o rodapé).
@@ -104,6 +120,7 @@ terminal; `Remove-Item Env:BASE_URL` volta à porta 5199).
 | `tests/gallery-reviews.spec.ts` | Parallax da galeria (anda no desktop, parado no celular, desliza num salto de 100 px com e sem movimento reduzido), etiqueta "Ver", convite das Avaliações |
 | `tests/header-location.spec.ts` | Barra de progresso, menu, destaque do menu, mapa com placeholder, selo na Localização |
 | `tests/conversion.spec.ts` | Barra de ação do celular e WhatsApp flutuante do desktop (que sai da frente do "Voltar ao topo") |
+| `tests/footer.spec.ts` | Rodapé no celular e no desktop: o último texto fica visível acima da barra de ação, sem vão abaixo dele, "Voltar ao topo" leva ao início; fontes de reserva com as mesmas medidas|
 | `tests/responsive.spec.ts` | De 360 a 1920 px (e 375 × 640 e 844 × 390), com e sem movimento reduzido: sem rolagem lateral e áreas de toque de 44 px |
 
 ## Onde editar o conteúdo

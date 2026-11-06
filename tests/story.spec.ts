@@ -121,6 +121,37 @@ test.describe("movimento completo", () => {
     await scrollToSection(page, "historia");
     await expect(page.getByTestId("story-year")).toHaveText("1991", { timeout: 3000 });
   });
+
+  test("contagem do ano não re-renderiza o React a cada quadro", async ({ page }) => {
+    // Gancho mínimo das DevTools do React: conta cada commit da árvore.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __commits: number; __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown };
+      w.__commits = 0;
+      w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+        supportsFiber: true,
+        renderers: new Map(),
+        onScheduleFiberRoot: () => {},
+        inject: () => 1,
+        onCommitFiberRoot: () => {
+          w.__commits++;
+        },
+        onCommitFiberUnmount: () => {},
+        onPostCommitFiberRoot: () => {},
+        checkDCE: () => {},
+      };
+    });
+    await openSite(page);
+    await page.waitForTimeout(500);
+    const ano = page.getByTestId("story-year");
+    await scrollToSection(page, "historia");
+    const antes = await page.evaluate(() => (window as unknown as { __commits: number }).__commits);
+    // Durante a contagem o texto passa por anos intermediários.
+    await expect.poll(() => ano.textContent(), { intervals: [50] }).not.toBe("1950");
+    await expect(ano).toHaveText("1991", { timeout: 3000 });
+    const depois = await page.evaluate(() => (window as unknown as { __commits: number }).__commits);
+    // Com setState por quadro seriam dezenas de commits; sobram só os poucos de outras seções.
+    expect(depois - antes).toBeLessThan(10);
+  });
 });
 
 test.describe("movimento reduzido", () => {

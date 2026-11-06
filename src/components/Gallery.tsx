@@ -2,7 +2,8 @@ import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, scroll, useIsPresent, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { galleryPhotos as gallery } from "../content/images";
 import type { GalleryCategory, GalleryItem } from "../types";
-import { EASE, SCROLL_SPRING } from "../lib/motion";
+import { EASE } from "../lib/motion";
+import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { trapTab } from "../lib/trapTab";
@@ -296,7 +297,7 @@ const GalleryTile = forwardRef<HTMLLIElement, GalleryTileProps>(function Gallery
   // deslizar entre os giros da roda. Sem parallax (telas estreitas), a foto nem acompanha a rolagem: a camada fica
   // parada e nenhuma das fotos fica escutando a rolagem à toa. O progresso começa no meio, onde o deslocamento é zero.
   const progress = useMotionValue(0.5);
-  const smoothProgress = useSpring(progress, SCROLL_SPRING);
+  const smoothProgress = useSmoothScroll(progress);
   const parallaxY = useTransform(smoothProgress, (value) => (parallax === 0 ? "0%" : `${parallax * (1 - 2 * value)}%`));
   useEffect(() => {
     const button = buttonRef.current;
