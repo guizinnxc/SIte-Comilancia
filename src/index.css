@@ -100,3 +100,18 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Vídeo do Hero: esconde o play nativo que o iOS (e o Chrome) desenha sobre um <video> parado, por exemplo quando
+ * o Safari em Pouca Energia recusa a reprodução automática. O vídeo é decorativo; o botão próprio fica no canto.
+ */
+.hero-video {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.hero-video::-webkit-media-controls-start-playback-button,
+.hero-video::-webkit-media-controls,
+.hero-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+}

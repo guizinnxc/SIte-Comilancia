@@ -10,6 +10,7 @@ import {
 import { restaurant } from "../content/site";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
+import { useTouchLite } from "../lib/useTouchLite";
 
 const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${restaurant.foundedYear}`, "Miguel Pereira"];
 
@@ -45,6 +46,8 @@ function Frase() {
 export function Marquee() {
   const { level } = useMotionLevel();
   const reduced = level === "reduced";
+  // No toque (modo leve) o letreiro anda no ritmo base, sem ler a rolagem; com movimento reduzido, fica parado.
+  const leve = useTouchLite();
   const faixa = useRef<HTMLElement>(null);
   const primeiroGrupo = useRef<HTMLDivElement>(null);
 
@@ -81,7 +84,7 @@ export function Marquee() {
       // Limite de 40 ms por quadro: ao voltar de uma aba escondida, o letreiro não dá um salto.
       const delta = anterior === null ? 0 : Math.min(agora - anterior, 40);
       anterior = agora;
-      atual += (scrollY.getVelocity() - atual) * Math.min(1, delta / 60);
+      if (!leve) atual += (scrollY.getVelocity() - atual) * Math.min(1, delta / 60);
       if (atual > 20) direcao.current = -1;
       else if (atual < -20) direcao.current = 1;
       // Em repouso anda no ritmo base; a 375 px/s de rolagem chega a 2,5x.
@@ -93,7 +96,7 @@ export function Marquee() {
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [anda, posicao, scrollY]);
+  }, [anda, leve, posicao, scrollY]);
 
   // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa, suavizado pela mola única dos efeitos de
   // rolagem (a roda do mouse rola aos saltos; o trilho desliza entre eles). Enquanto a faixa atravessa a tela, a
@@ -123,7 +126,7 @@ export function Marquee() {
     >
       <motion.div
         data-testid="marquee-track"
-        style={{ x: reduced ? xRolagem : posicao }}
+        style={{ x: reduced ? (leve ? 0 : xRolagem) : posicao }}
         className="flex w-max whitespace-nowrap font-sans text-[11px] font-medium uppercase leading-none tracking-[0.32em] text-cream/60 will-change-transform md:text-xs md:leading-none"
       >
         {[0, 1].map((grupo) => (

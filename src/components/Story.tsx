@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { animate, motion, useInView, useMotionValue, useScroll, useTransform } from "framer-motion";
 import { images, restaurant } from "../content/site";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
+import { useTouchLite } from "../lib/useTouchLite";
 import { ParallaxImage, Reveal } from "./ui";
 
 const ANO_INICIAL = 1950;
@@ -37,33 +38,53 @@ function FoundedYear({ ativo }: { ativo: boolean }) {
   );
 }
 
-export function Story() {
+/*
+ * Cortina e zoom da foto, presos à entrada dela na tela; com movimento reduzido, a metade do caminho.
+ * Com mouse, a mola faz os dois deslizarem entre os giros da roda.
+ */
+// O ref vem do componente pai: a medição espera o efeito comum, quando ele já está preso ao elemento.
+function FotoComCortina({ foto, children }: { foto: RefObject<HTMLDivElement>; children: ReactNode }) {
   const { amplitude } = useMotionLevel();
-  const foto = useRef<HTMLDivElement>(null);
-  const fotoVisivel = useInView(foto, { once: true });
-  // A cortina e o zoom andam com a entrada da foto; com movimento reduzido, a metade do caminho.
-  // Com mouse, a mola faz os dois deslizarem entre os giros da roda; no toque, seguem o dedo sem atraso.
-  const { scrollYProgress } = useScroll({ target: foto, offset: ["start end", "center center"] });
+  const { scrollYProgress } = useScroll({ target: foto, offset: ["start end", "center center"], layoutEffect: false });
   const progresso = useSmoothScroll(scrollYProgress);
   const topoDaCortina = useTransform(progresso, [0, 0.6], [100 * amplitude, 0]);
   const clipPath = useTransform(topoDaCortina, (topo) => `inset(${topo}% 0 0 0)`);
   const zoom = useTransform(progresso, [0, 1], [1 + 0.15 * amplitude, 1]);
+  return (
+    <motion.div ref={foto} data-testid="story-photo" style={{ clipPath }} className="will-change-[clip-path]">
+      <motion.div style={{ scale: zoom }} className="will-change-transform">
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+export function Story() {
+  const foto = useRef<HTMLDivElement>(null);
+  const fotoVisivel = useInView(foto, { once: true });
+  // No toque (modo leve) a foto já chega aberta e no tamanho final, sem nada escutando a rolagem.
+  const leve = useTouchLite();
+  const imagem = (
+    <ParallaxImage
+      src={images.story.src}
+      alt={images.story.alt}
+      className="aspect-[4/5] md:aspect-[5/6] lg:aspect-[4/5]"
+      sizes="(min-width: 1024px) 58vw, 100vw"
+    />
+  );
 
   return (
     <section id="historia" className="relative overflow-hidden bg-champagne py-28 text-ink md:py-44">
       <div className="mx-auto grid max-w-7xl items-center gap-20 px-6 md:px-10 lg:grid-cols-12 lg:gap-12 lg:px-12">
         {/* Composição editorial: fotografia grande, sangrando para a borda em telas largas. */}
         <Reveal className="relative lg:col-span-7 lg:-mr-12">
-          <motion.div ref={foto} data-testid="story-photo" style={{ clipPath }} className="will-change-[clip-path]">
-            <motion.div style={{ scale: zoom }} className="will-change-transform">
-              <ParallaxImage
-                src={images.story.src}
-                alt={images.story.alt}
-                className="aspect-[4/5] md:aspect-[5/6] lg:aspect-[4/5]"
-                sizes="(min-width: 1024px) 58vw, 100vw"
-              />
-            </motion.div>
-          </motion.div>
+          {leve ? (
+            <div ref={foto} data-testid="story-photo">
+              <div>{imagem}</div>
+            </div>
+          ) : (
+            <FotoComCortina foto={foto}>{imagem}</FotoComCortina>
+          )}
           <div
             role="img"
             aria-label={`Desde ${restaurant.foundedYear}`}

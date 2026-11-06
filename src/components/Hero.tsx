@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useMotionValue, useScroll, useTransform } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { images, restaurant } from "../content/site";
 import { heroVideo } from "../content/images";
@@ -8,6 +8,7 @@ import { EASE, riseItem, staggerContainer } from "../lib/motion";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
+import { useTouchLite } from "../lib/useTouchLite";
 import { useVideoPause } from "../lib/useVideoPause";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { SafeImage } from "./SafeImage";
@@ -40,6 +41,8 @@ export function Hero() {
   const { level, amplitude } = useMotionLevel();
   const reduced = level === "reduced";
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  // Toque sem mouse: Hero da altura da tela, sem nada preso à rolagem e sem o zoom de entrada.
+  const lite = useTouchLite();
   // Só o vídeo da tela atual é carregado; o pôster é o primeiro quadro desse mesmo vídeo.
   const src = isDesktop ? heroVideo.desktop : heroVideo.mobile;
   const poster = isDesktop ? heroVideo.posterDesktop : heroVideo.posterMobile;
@@ -50,10 +53,16 @@ export function Hero() {
   const failed = failedSrc === src;
   // O vídeo fica invisível sobre o pôster até começar a tocar de fato: a troca não pisca.
   const [playingSrc, setPlayingSrc] = useState<string | null>(null);
-  // Reprodução automática recusada pelo navegador: fica o pôster parado e o botão oferece "Reproduzir".
+  // Reprodução automática recusada pelo navegador (Pouca Energia, economia de dados): fica o pôster, sem botão de
+  // play, e o vídeo começa no primeiro gesto em qualquer lugar da página.
   const [blocked, setBlocked] = useState(false);
+  // O vídeo já tocou de fato (evento playing): só a partir daí o botão do canto aparece, como "Pausar". As pausas
+  // do próprio site (Hero fora da tela) não o escondem.
+  const [started, setStarted] = useState(false);
   const [paused, setPaused] = useVideoPause();
-  const showPlay = paused || blocked;
+  const showPlay = paused;
+  // Bloqueado pelo navegador, o botão nunca aparece; pausado pela pessoa, ele oferece "Reproduzir".
+  const showToggle = started || paused;
   // Com o Hero inteiro fora da tela, o vídeo para (bateria no celular) e volta ao reaparecer.
   // É uma pausa só do site: não muda o botão nem a escolha guardada da pessoa.
   // Até a primeira resposta do observador (null) não se sabe se o Hero está à vista, então o vídeo não começa:
@@ -91,6 +100,19 @@ export function Hero() {
     else play();
   }, [paused, onScreen, src, failed, play]);
 
+  // Bloqueio: o primeiro toque, clique, tecla ou rolagem conta como gesto e libera o play() (inclusive no iOS).
+  useEffect(() => {
+    if (!blocked) return;
+    const inputs = ["touchstart", "pointerdown", "keydown", "scroll"] as const;
+    const retry = () => {
+      remove();
+      if (!paused && onScreen !== false) play();
+    };
+    const remove = () => inputs.forEach((type) => window.removeEventListener(type, retry));
+    inputs.forEach((type) => window.addEventListener(type, retry, { once: true, passive: true }));
+    return remove;
+  }, [blocked, paused, onScreen, play]);
+
   const toggleVideo = () => {
     if (showPlay) {
       setPaused(false);
@@ -105,8 +127,11 @@ export function Hero() {
   // A roda do mouse rola em degraus de ~100 px (o Chrome sem animações do sistema nem os suaviza): a mola faz
   // o recolhimento deslizar entre eles, sem passar do ponto. Tudo o que acompanha a rolagem deriva dela.
   // Em telas de toque o próprio progresso vem de volta, sem mola: a rolagem nativa já é contínua.
-  const progress = useSmoothScroll(scrollYProgress);
-  const smoothed = progress !== scrollYProgress;
+  const scrolled = useSmoothScroll(scrollYProgress);
+  // No toque o progresso fica parado em 0: nenhuma transformação acompanha a rolagem.
+  const still = useMotionValue(0);
+  const progress = lite ? still : scrolled;
+  const smoothed = !lite && progress !== scrollYProgress;
   // A mola nasce em 0. Ao recarregar com o Hero já rolado, ela salta uma vez, ao montar, direto para a posição real:
   // sem isso a moldura partiria do tamanho cheio e deslizaria até o ponto certo. Depois disso, a suavização é normal.
   // O useScroll só mede um quadro depois, então o progresso é calculado aqui mesmo (do início da seção na borda de
@@ -166,8 +191,13 @@ export function Hero() {
   const riseOrFade = reduced ? fadeItem : riseItem;
 
   return (
-    <section id="inicio" ref={ref} data-testid="hero" className="relative h-[170svh] bg-ink text-cream">
-      <div className="sticky top-0 flex h-[100svh] items-center justify-center">
+    <section
+      id="inicio"
+      ref={ref}
+      data-testid="hero"
+      className={`relative bg-ink text-cream ${lite ? "h-[100svh]" : "h-[170svh]"}`}
+    >
+      <div className={`${lite ? "relative" : "sticky top-0"} flex h-[100svh] items-center justify-center`}>
         {/*
          * Moldura do vídeo: ao rolar, encolhe, arredonda os cantos e escurece enquanto a próxima seção sobe.
          * A mola muda esses valores a cada quadro, então cada camada que muda (moldura, conteúdo, sobreposição, sombra e
@@ -178,11 +208,11 @@ export function Hero() {
          */}
         <motion.div
           data-testid="hero-frame"
-          style={{ scale: frameScale }}
+          style={lite ? undefined : { scale: frameScale }}
           className="absolute inset-0 overflow-hidden bg-ink will-change-transform"
         >
           <motion.div
-            initial={reduced ? false : { scale: 1.12 }}
+            initial={reduced || lite ? false : { scale: 1.12 }}
             animate={{ scale: 1 }}
             transition={{ duration: 2.6, ease: EASE }}
             className="absolute inset-0 will-change-transform"
@@ -212,15 +242,20 @@ export function Hero() {
                   key={src}
                   src={src}
                   poster={poster}
+                  autoPlay
                   muted
                   loop
                   playsInline
                   preload="auto"
                   aria-hidden="true"
                   tabIndex={-1}
-                  onPlaying={() => setPlayingSrc(src)}
+                  onPlaying={() => {
+                    setPlayingSrc(src);
+                    setStarted(true);
+                    setBlocked(false);
+                  }}
                   onError={() => setFailedSrc(src)}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-editorial ${
+                  className={`hero-video absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-editorial ${
                     playingSrc === src ? "opacity-100" : "opacity-0"
                   }`}
                 />
@@ -341,7 +376,7 @@ export function Hero() {
         </motion.div>
 
         {/* Pausar/reproduzir (WCAG 2.2.2): o vídeo anda sozinho, então a pessoa precisa poder pará-lo. */}
-        {!failed && (
+        {!failed && showToggle && (
           <button
             type="button"
             data-testid="video-toggle"
