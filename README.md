@@ -30,6 +30,9 @@ Na ordem da página (`src/App.tsx`):
   recolhimento é suavizado pela mola compartilhada de rolagem (`SCROLL_SPRING`, em `src/lib/motion.ts`) e
   desliza entre os giros da roda do mouse, em vez de saltar. Mostra o
   selo "Aberto agora · até 16h" / "Fechado agora · abre às 11h" e o botão de pausar o vídeo.
+  No toque (celular e tablet, `useTouchLite`) o Hero fica leve: altura da tela, sem recolhimento nem zoom de
+  entrada. O vídeo não mostra botão de play: se o navegador recusar a reprodução automática (Pouca Energia),
+  fica o pôster e o vídeo começa no primeiro toque ou rolagem (ver `docs/videos.md`).
 - **Letreiro** (`Marquee.tsx`): faixa fina e discreta (cerca de 54 px no desktop e 45 px no celular), com
   "Buffet a quilo", "Culinária japonesa", "Sobremesas", "Desde 1991" e "Miguel Pereira" em caixa-alta pequena,
   espaçada, separados por pontinhos dourados e com filetes finos nas bordas de cima e de baixo da faixa. Anda
@@ -62,7 +65,8 @@ opção "movimento reduzido" do sistema (no Windows, "Mostrar animações" desli
 o site aberto.
 
 - **O vídeo do Hero sempre toca**, com ou sem movimento reduzido. Ele é mudo e decorativo, e o botão redondo
-  no canto inferior direito ("Pausar vídeo" / "Reproduzir vídeo") permite pará-lo; a escolha fica guardada no
+  no canto inferior direito ("Pausar vídeo"; depois de pausado, "Reproduzir vídeo") permite pará-lo. O botão não
+  aparece enquanto o navegador bloqueia a reprodução automática; a escolha fica guardada no
   navegador. Com o Hero fora da tela o vídeo pausa sozinho e volta ao reaparecer (se a pessoa não o pausou).
 - **Com movimento reduzido, continuam os efeitos que só se movem enquanto a pessoa rola, com metade da
   amplitude:** parallax, cortina da foto da História, recolhimento do vídeo do Hero, o zoom das fotos da
@@ -92,6 +96,12 @@ node scripts/medir-fluidez.mjs [endereço] [desktop|celular] [lentidão da CPU]
 
 Exemplo: `node scripts/medir-fluidez.mjs http://localhost:5173/ celular 4`. O script rola do topo ao rodapé e de
 volta no Chrome instalado e relata quadros lentos, tarefas longas e o CLS. É emulação, não um aparelho real.
+
+Modo leve no toque: em celular e tablet (`(hover: none) and (pointer: coarse)`, hook `useTouchLite`), os efeitos
+presos à rolagem ficam desligados. A foto da História chega aberta e sem zoom, as fotos da Gastronomia ficam na
+escala 1, o parallax da Galeria e da foto da História fica parado e o letreiro anda no ritmo base, sem acelerar com
+a rolagem (com movimento reduzido, fica parado). As entradas curtas continuam. O desktop não muda. Os testes ficam em
+`tests/fluidez.spec.ts`.
 
 As animações usam só `transform`, `opacity` e `clip-path`; links e botões têm área de toque de 44 px. A exceção
 aceita são os links do menu do cabeçalho no desktop: são mais baixos que 44 px, mas só aparecem a partir de

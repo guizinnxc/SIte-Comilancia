@@ -6,6 +6,7 @@ import { restaurant } from "../content/site";
 import { logo } from "../content/images";
 import { EASE } from "../lib/motion";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
+import { useTouchLite } from "../lib/useTouchLite";
 import { useMotionLevel } from "../lib/useMotionLevel";
 import { SafeImage } from "./SafeImage";
 import { ArrowIcon } from "./Icons";
@@ -43,19 +44,31 @@ export function Reveal({
  * Imagem com parallax discreto conforme a seção atravessa a tela, suavizado pela mola de rolagem do site.
  * Com movimento reduzido, metade do curso.
  */
-export function ParallaxImage({
-  src,
-  alt,
-  className = "",
-  range = ["-6%", "6%"],
-  sizes,
-}: {
+type ParallaxImageProps = {
   src: string;
   alt: string;
   className?: string;
   range?: [string, string];
   sizes?: string;
-}) {
+};
+
+export function ParallaxImage(props: ParallaxImageProps) {
+  // No toque (modo leve) a imagem fica parada e nada escuta a rolagem.
+  const leve = useTouchLite();
+  if (leve) {
+    const { src, alt, className = "", sizes } = props;
+    return (
+      <div className={`relative overflow-hidden ${className}`}>
+        <div className="absolute inset-x-0 -top-[8%] h-[116%]">
+          <SafeImage src={src} alt={alt} sizes={sizes} className="h-full w-full" />
+        </div>
+      </div>
+    );
+  }
+  return <ParallaxImageAnimada {...props} />;
+}
+
+function ParallaxImageAnimada({ src, alt, className = "", range = ["-6%", "6%"], sizes }: ParallaxImageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { amplitude } = useMotionLevel();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });

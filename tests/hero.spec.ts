@@ -122,22 +122,99 @@ test("pausa funciona sem localStorage", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("autoplay bloqueado mostra o pôster e o botão Reproduzir", async ({ page, baseURL }) => {
+/*
+ * Simula o navegador que recusa a reprodução automática (Safari em Pouca Energia): play() rejeita e o autoplay
+ * nativo é desfeito até a página receber um gesto da pessoa.
+ */
+const blockAutoplay = (page: Page) =>
+  page.addInitScript(() => {
+    const original = HTMLMediaElement.prototype.play;
+    const allowed = () => navigator.userActivation?.hasBeenActive ?? false;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      return allowed() ? original.call(this) : Promise.reject(new DOMException("bloqueado", "NotAllowedError"));
+    };
+    document.addEventListener("play", (event) => !allowed() && (event.target as HTMLMediaElement).pause(), true);
+  });
+
+test("o vídeo tem autoplay, muted, playsinline e loop", async ({ page }) => {
+  await openSite(page);
+  for (const attribute of ["autoplay", "muted", "playsinline", "loop"]) {
+    expect(await video(page).evaluate((element, name) => element.hasAttribute(name) || (name === "muted" && (element as HTMLVideoElement).muted), attribute)).toBe(true);
+  }
+});
+
+test("o CSS esconde o play nativo do iOS", async ({ page }) => {
+  await openSite(page);
+  const hides = await page.evaluate(() =>
+    [...document.styleSheets].some((sheet) => {
+      try {
+        return [...sheet.cssRules].some(
+          (rule) =>
+            rule.cssText.includes("::-webkit-media-controls-start-playback-button") && /display:\s*none/.test(rule.cssText),
+        );
+      } catch {
+        return false;
+      }
+    }),
+  );
+  expect(hides).toBe(true);
+});
+
+test("autoplay bloqueado mostra o pôster sem nenhum botão de play", async ({ page, baseURL }) => {
   const messages: string[] = [];
   page.on("pageerror", (error) => messages.push(error.message));
   page.on("console", (message) => {
     const fromSite = message.location().url.startsWith(baseURL ?? "");
     if (fromSite && message.type() === "error") messages.push(message.text());
   });
-  await page.addInitScript(() => {
-    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("NotAllowedError"));
-  });
+  await blockAutoplay(page);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSite(page);
-  await expect(toggle(page)).toHaveAttribute("aria-label", "Reproduzir vídeo");
+  await page.waitForTimeout(800);
+  await expect(toggle(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Reproduzir vídeo" })).toHaveCount(0);
   expect(await video(page).getAttribute("poster")).toMatch(/poster-desktop\.webp$/);
   expect(messages).toEqual([]);
+});
+
+test.describe("autoplay bloqueado no toque", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("o primeiro toque faz o vídeo tocar", async ({ page }) => {
+    await blockAutoplay(page);
+    await openSite(page);
+    await page.waitForTimeout(500);
+    expect(await isPaused(page)).toBe(true);
+    await page.touchscreen.tap(30, 400);
+    await expect.poll(() => currentTime(page), { timeout: 8000 }).toBeGreaterThan(0);
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Pausar vídeo");
+  });
+});
+
+test.describe("Hero leve no toque", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    contextOptions: { reducedMotion: "no-preference" },
+  });
+
+  test("altura da tela, sem recolhimento e com o texto parado", async ({ page }) => {
+    await openSite(page);
+    const box = await page.getByTestId("hero").boundingBox();
+    const height = await page.evaluate(() => window.innerHeight);
+    expect(Math.abs(box!.height - height)).toBeLessThanOrEqual(2);
+
+    const heading = page.locator("#inicio h1");
+    const before = await heading.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+    await page.evaluate(() => window.scrollTo({ top: 300, behavior: "instant" }));
+    await page.waitForTimeout(600);
+    const transform = await page.getByTestId("hero-frame").evaluate((element) => getComputedStyle(element).transform);
+    expect(transform).toBe("none");
+    const after = await heading.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe("recolhimento", () => {

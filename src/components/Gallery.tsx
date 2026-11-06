@@ -6,6 +6,7 @@ import { EASE } from "../lib/motion";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
+import { useTouchLite } from "../lib/useTouchLite";
 import { trapTab } from "../lib/trapTab";
 import { ChevronIcon, CloseIcon } from "./Icons";
 import { SafeImage } from "./SafeImage";
@@ -115,6 +116,8 @@ export function Gallery() {
   const observerRef = useRef<IntersectionObserver | null>(null);
   const { level, amplitude } = useMotionLevel();
   const desktop = useMediaQuery(DESKTOP_QUERY);
+  // No toque (celular ou tablet), o parallax fica desligado: nenhuma foto escuta a rolagem.
+  const leve = useTouchLite();
   const finePointer = useMediaQuery("(pointer: fine)");
   const cursor = useGalleryCursor();
   const showCursor = level === "full" && finePointer;
@@ -227,7 +230,7 @@ export function Gallery() {
                 item={item}
                 span={tileSpans[index % tileSpans.length] ?? ""}
                 revealAt={reveals[item.id]}
-                parallax={desktop ? PARALLAX_RANGE * amplitude : 0}
+                parallax={desktop && !leve ? PARALLAX_RANGE * amplitude : 0}
                 onOpen={() => setOpenId(item.id)}
                 onFocusReveal={revealNow}
                 observe={observe}
@@ -271,7 +274,7 @@ interface GalleryTileProps {
   item: GalleryItem;
   span: string;
   revealAt: number | undefined;
-  // Amplitude do parallax interno em % da moldura; 0 desliga (telas estreitas).
+  // Amplitude do parallax interno em % da moldura; 0 desliga (telas estreitas e toque).
   parallax: number;
   onOpen: () => void;
   onFocusReveal: (id: string) => void;

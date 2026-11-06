@@ -24,7 +24,9 @@ Comportamento do componente `Hero` (`src/components/Hero.tsx`):
 
 - **Sempre toca**, inclusive com "movimento reduzido" ligado no sistema: o vídeo é decorativo, mudo e sem cortes bruscos. O botão redondo no canto inferior direito ("Pausar vídeo" / "Reproduzir vídeo") para e retoma; a escolha fica guardada no navegador (`comilancia:video-paused` no `localStorage`) e vale também sem armazenamento, só até recarregar.
 - **Fora da tela:** com o Hero inteiro fora da tela o vídeo pausa sozinho (economia de bateria no celular) e volta ao reaparecer, a não ser que a pessoa o tenha pausado. Num link direto para outra seção (como `/#contato`), ele só começa quando o Hero aparece na tela.
-- **Reprodução automática bloqueada pelo navegador:** fica o pôster parado com o botão "Reproduzir vídeo".
+- **Sem botão de play:** o `<video>` tem `autoplay`, `muted`, `playsinline` e `loop` (além do `play()` por script), e o CSS (`.hero-video` em `src/index.css`) esconde o play nativo que o iOS e o Chrome desenham sobre um vídeo parado.
+- **Reprodução automática bloqueada pelo navegador** (Safari em Pouca Energia, economia de dados): fica o pôster parado, sem nenhum botão de play; o vídeo começa no primeiro toque, clique, tecla ou rolagem em qualquer lugar da página. O botão do canto só aparece enquanto o vídeo toca ("Pausar vídeo") ou depois que a pessoa o pausou ("Reproduzir vídeo").
+- **Toque (celular e tablet, `useTouchLite`):** o Hero tem a altura da tela, sem recolhimento ao rolar e sem o zoom de entrada; o vídeo toca e pausa fora da tela como no desktop.
 - **Erro ao carregar o vídeo:** a fotografia de reserva `public/images/hero/cozido-carne-legumes.webp` (`images.hero`) é exibida, com o enquadramento definido em `src/components/Hero.tsx` (`COVER_POSITION`).
 
 ## Como os arquivos foram gerados

@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { gastronomy, menuCategories } from "../content/site";
 import type { GastronomyItem, ImageRef, MenuCategory } from "../types";
 import { useSmoothScroll } from "../lib/useSmoothScroll";
 import { useMotionLevel } from "../lib/useMotionLevel";
+import { useTouchLite } from "../lib/useTouchLite";
 import { ArrowIcon } from "./Icons";
 import { Placeholder, SafeImage } from "./SafeImage";
 import { Reveal, SectionHeading } from "./ui";
@@ -104,11 +105,19 @@ function GastronomyPhoto({
   position?: string;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const { amplitude } = useMotionLevel();
-  // O zoom anda do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela.
-  const { scrollYProgress } = useScroll({ target: frameRef, offset: ["start end", "center center"] });
-  const progress = useSmoothScroll(scrollYProgress);
-  const scale = useTransform(progress, [0, 1], [1 + ZOOM * amplitude, 1]);
+  // No toque (modo leve) a foto fica na escala final, sem zoom preso à rolagem.
+  const leve = useTouchLite();
+  const conteudo = image ? (
+    <SafeImage
+      src={image.src}
+      alt={image.alt}
+      objectPosition={position}
+      sizes="(min-width: 1024px) 368px, (min-width: 640px) 50vw, 100vw"
+      className="card-photo h-full w-full"
+    />
+  ) : (
+    <Placeholder label={label} />
+  );
 
   return (
     <div
@@ -116,20 +125,27 @@ function GastronomyPhoto({
       data-testid="gastronomy-photo"
       className="relative aspect-[4/3] overflow-hidden bg-graphite sm:aspect-[4/5] [@media(max-height:500px)]:aspect-[4/3]"
     >
-      <motion.div data-testid="gastronomy-zoom" style={{ scale }} className="absolute inset-0 will-change-transform">
-        {image ? (
-          <SafeImage
-            src={image.src}
-            alt={image.alt}
-            objectPosition={position}
-            sizes="(min-width: 1024px) 368px, (min-width: 640px) 50vw, 100vw"
-            className="card-photo h-full w-full"
-          />
-        ) : (
-          <Placeholder label={label} />
-        )}
-      </motion.div>
+      {leve ? (
+        <div data-testid="gastronomy-zoom" className="absolute inset-0">
+          {conteudo}
+        </div>
+      ) : (
+        <ZoomNaRolagem alvo={frameRef}>{conteudo}</ZoomNaRolagem>
+      )}
     </div>
+  );
+}
+
+/* Zoom da foto preso à rolagem: anda do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela. */
+function ZoomNaRolagem({ alvo, children }: { alvo: RefObject<HTMLDivElement>; children: ReactNode }) {
+  const { amplitude } = useMotionLevel();
+  const { scrollYProgress } = useScroll({ target: alvo, offset: ["start end", "center center"], layoutEffect: false });
+  const progress = useSmoothScroll(scrollYProgress);
+  const scale = useTransform(progress, [0, 1], [1 + ZOOM * amplitude, 1]);
+  return (
+    <motion.div data-testid="gastronomy-zoom" style={{ scale }} className="absolute inset-0 will-change-transform">
+      {children}
+    </motion.div>
   );
 }
 

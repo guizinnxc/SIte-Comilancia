@@ -6,3 +6,4 @@ test-results
 playwright-report
 .medicoes/
 comilancia-site.zip
+*.tsbuildinfo
