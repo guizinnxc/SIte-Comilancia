@@ -3,8 +3,60 @@
 @tailwind utilities;
 
 /*
- * Fontes de reserva com as medidas das fontes da web: enquanto Manrope e Cormorant Garamond chegam do Google
- * Fonts, o texto já ocupa o mesmo espaço, e a troca não empurra o layout (CLS).
+ * Fontes do site, hospedadas em public/fonts (licença em OFL.txt): um arquivo estático por peso usado, só com os
+ * caracteres latinos. Outro peso ou estilo precisa do seu arquivo e do seu @font-face aqui.
+ */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/manrope-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/manrope-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/cormorant-garamond-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/cormorant-garamond-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/cormorant-garamond-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/cormorant-garamond-500-italic.woff2") format("woff2");
+}
+
+/*
+ * Fontes de reserva com as medidas das fontes do site: enquanto Manrope e Cormorant Garamond não
+ * chegam, o texto já ocupa o mesmo espaço, e a troca não empurra o layout (CLS).
  */
 @font-face {
   font-family: "Manrope Reserva";
@@ -24,6 +76,18 @@
   line-gap-override: 0%;
 }
 
+/*
+ * Tokens de movimento. --ease-out é a curva editorial do site (a mesma do `ease-editorial` do Tailwind e do
+ * power4.out do GSAP): sai rápido e assenta devagar, para tudo o que entra ou responde. --ease-in-out é para o que já
+ * está na tela e muda de lugar (o fio da seção ativa no cabeçalho). Não se cria uma terceira curva.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Altura da barra de ação do celular (MobileActionBar), reservada também no fim do rodapé. */
+  --action-bar: 4rem;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -39,6 +103,9 @@
     @apply bg-ink font-sans text-cream antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
+    /* viewport-fit=cover (index.html): com o celular deitado, nada fica atrás do recorte da câmera. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   h1,
@@ -52,7 +119,10 @@
     color: #080808;
   }
 
-  :focus-visible {
+  :focus-visible,
+  /* O mapa é um iframe de outro site: quando o foco entra nele, o navegador não marca o iframe como focado.
+     O componente marca a moldura (data-map-focus) e o anel vai nela, que não é cortada pelo overflow. */
+  [data-map-focus="true"] {
     outline: 2px solid #d4ad63;
     outline-offset: 4px;
   }
@@ -60,7 +130,7 @@
 
 @layer components {
   .skip-link {
-    @apply absolute left-4 top-[-100px] z-[100] bg-gold px-4 py-2 text-ink;
+    @apply absolute left-4 top-[-100px] z-[100] flex min-h-11 items-center bg-gold px-4 text-ink;
   }
 
   .skip-link:focus {
@@ -77,14 +147,6 @@
       transform: scale(1.03);
     }
   }
-
-  /* Grão fino de película sobre o vídeo do Hero: disfarça a baixa resolução sem desfocar. Ruído em tons de cinza. */
-  .film-grain {
-    pointer-events: none;
-    opacity: 0.08;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    background-size: 180px 180px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -92,26 +154,340 @@
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
+  /*
+   * Com movimento reduzido, toda transição e animação vira troca direta. A exceção são os elementos marcados com
+   * data-motion-keep, que já têm a própria versão reduzida (só opacidade ou só cor, nas mesmas durações): a entrada do
+   * Hero e as trocas de cor do cabeçalho, que ajudam a entender onde se está.
+   */
+  :where(:not([data-motion-keep])),
+  :where(:not([data-motion-keep]))::before,
+  :where(:not([data-motion-keep]))::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/*
- * Vídeo do Hero: esconde o play nativo que o iOS (e o Chrome) desenha sobre um <video> parado, por exemplo quando
- * o Safari em Pouca Energia recusa a reprodução automática. O vídeo é decorativo; o botão próprio fica no canto.
- */
-.hero-video {
-  -webkit-appearance: none;
-  appearance: none;
+/* ---------------------------------------------------------------------------------------------------------------
+ * Hero: entrada em CSS puro. O HTML nasce visível; é a animação (com fill-mode both) que esconde para revelar. Se o
+ * CSS de animação não carregar ou não rodar, o conteúdo aparece parado no lugar. Nenhum JavaScript esconde nada.
+ *
+ * Coreografia (marketing, vista ao abrir a página): o título é o lead e sobe linha por linha de dentro da máscara,
+ * junto com a moldura do vídeo, que se revela de baixo para cima; "Desde 1991", o subtítulo, o selo, o endereço e os
+ * botões vêm como apoio, começando enquanto a segunda linha ainda sobe, com intervalos não uniformes (90, 70, 50,
+ * 60ms). Os atrasos vêm de --enter-delay, escrito em cada elemento (Hero.tsx). Total: ~0,97s.
+ * ------------------------------------------------------------------------------------------------------------- */
+@keyframes hero-line-rise {
+  from {
+    transform: translateY(calc(100% + 0.12em));
+  }
 }
-.hero-video::-webkit-media-controls-start-playback-button,
-.hero-video::-webkit-media-controls,
-.hero-video::-webkit-media-controls-overlay-play-button {
-  display: none !important;
-  -webkit-appearance: none;
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-distance, 10px));
+  }
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.hero-enter-line {
+  animation: hero-line-rise 580ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.hero-enter-rise {
+  animation: hero-rise 500ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.hero-enter-fade {
+  animation: hero-fade 400ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+/* Movimento reduzido: mesmas durações e atrasos, só opacidade, nenhum transform. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-enter-line,
+  .hero-enter-rise {
+    animation-name: hero-fade;
+  }
+}
+
+/* A moldura do vídeo se revela uma vez, de baixo para cima. Com movimento reduzido, só opacidade. */
+@keyframes hero-reveal {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.hero-enter-reveal {
+  animation: hero-reveal 700ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-enter-reveal {
+    animation-name: hero-fade;
+  }
+}
+
+/* Pôster do vídeo: sai em 300ms de opacidade quando o vídeo já tem quadros. */
+/*
+ * Celular deitado (tela larga e com menos de 500 px de altura): texto à esquerda e vídeo à direita, como no desktop.
+ * A moldura vira um quadrado do tamanho do que sobra abaixo do cabeçalho, e o prato aparece inteiro. O #inicio dá
+ * precedência sobre as classes md:, porque muitos celulares deitados passam de 768 px de largura.
+ */
+@media (orientation: landscape) and (max-height: 499px) {
+  #inicio .hero-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    align-content: start;
+    column-gap: 2rem;
+    padding-top: 5.5rem;
+  }
+
+  #inicio .hero-media {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+
+  #inicio .hero-copy {
+    grid-area: 1 / 1;
+    padding-top: 0;
+  }
+
+  #inicio .hero-frame {
+    width: min(44vw, 100svh - 6.5rem);
+    height: auto;
+    aspect-ratio: 1;
+    border-width: 1px;
+  }
+
+  #inicio .hero-frame :is(video, img) {
+    object-position: 50% 68%;
+  }
+}
+
+.hero-poster {
+  transition: opacity 300ms var(--ease-out);
+}
+
+/*
+ * Anel do selo de funcionamento: pulsa três vezes, começando depois que o selo entra, e para. Assim o vídeo é o único
+ * movimento contínuo da página. Com movimento reduzido, não pulsa.
+ */
+@keyframes status-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.status-pulse {
+  opacity: 0;
+  animation: status-pulse 1.8s var(--ease-out) 600ms 3 backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-pulse {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Cabeçalho. A altura nunca muda. O estado vem de data-attributes ligados por IntersectionObserver:
+ * data-scrolled (saiu do topo), data-tone="light" (está sobre uma seção champagne) e data-menu-open.
+ * Cores e fundo trocam em 200ms; a marca diminui por transform; a sombra é um pseudo-elemento que só muda de opacidade.
+ * ------------------------------------------------------------------------------------------------------------- */
+.site-header {
+  color: #f7f4ee;
+  transition: color 200ms var(--ease-out);
+}
+
+.site-header-bg {
+  background-color: #080808;
+  border-bottom: 1px solid rgba(212, 173, 99, 0.15);
+  opacity: 0;
+  transition:
+    opacity 200ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+
+.site-header-fade {
+  transition: opacity 200ms var(--ease-out);
+}
+
+/* Única sombra do sistema: aparece depois que a página rola e some com o menu aberto. */
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -20;
+  pointer-events: none;
+  box-shadow: 0 14px 32px -22px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.site-header[data-scrolled="true"] .site-header-bg,
+.site-header[data-menu-open="true"] .site-header-bg {
+  opacity: 1;
+}
+
+.site-header[data-scrolled="true"] .site-header-fade,
+.site-header[data-menu-open="true"] .site-header-fade {
+  opacity: 0;
+}
+
+.site-header[data-scrolled="true"]:not([data-menu-open="true"])::after {
+  opacity: 1;
+}
+
+/* Marca: 3rem → 2.25rem (no md, 4rem → 3rem) por scale(0.75), presa à esquerda. Não mexe na altura do cabeçalho. */
+/* Área de toque de 44 px do logo mesmo reduzido a 75% (36 px de altura): uma camada invisível, sem mudar o desenho. */
+.site-logo-mark::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.site-logo-mark {
+  transform-origin: left center;
+  transition: transform 200ms var(--ease-out);
+}
+
+.site-header[data-scrolled="true"] .site-logo-mark,
+.site-header[data-menu-open="true"] .site-logo-mark {
+  transform: scale(0.75);
+}
+
+/* A marca tem duas camadas: a original (creme) e uma cópia em preto da toalha, recortada pela própria marca. */
+.site-logo-ink {
+  background-color: #080808;
+  -webkit-mask: var(--logo-url) center / contain no-repeat;
+  mask: var(--logo-url) center / contain no-repeat;
+  opacity: 0;
+}
+
+.site-logo-ink,
+.site-logo-cream {
+  transition: opacity 200ms var(--ease-out);
+}
+
+/* Movimento reduzido: a marca troca de tamanho direto, sem transform e sem animação. */
+@media (prefers-reduced-motion: reduce) {
+  .site-header[data-scrolled="true"] .site-logo-mark,
+  .site-header[data-menu-open="true"] .site-logo-mark {
+    transform: none;
+    height: 2.25rem;
+  }
+
+  @media (min-width: 768px) {
+    .site-header[data-scrolled="true"] .site-logo-mark,
+    .site-header[data-menu-open="true"] .site-logo-mark {
+      height: 3rem;
+    }
+  }
+}
+
+/* Fio da seção ativa: um elemento só, que anda por translateX + scaleX. Largura base de 100px. */
+.nav-indicator {
+  width: 100px;
+  transform-origin: left center;
+  background-color: #d4ad63;
+  transition:
+    transform 250ms var(--ease-in-out),
+    opacity 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+
+/* Sobre seção champagne (sem o menu aberto): fundo champagne, texto e ícones em preto, fio a 40%. Contraste AA. */
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) {
+  color: #080808;
+}
+
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .site-header-bg {
+  background-color: #e5d3b3;
+  border-color: rgba(8, 8, 8, 0.15);
+}
+
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .site-logo-ink {
+  opacity: 1;
+}
+
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .site-logo-cream {
+  opacity: 0;
+}
+
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .nav-indicator,
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .scroll-progress {
+  background-color: rgba(8, 8, 8, 0.4);
+}
+
+.nav-link {
+  position: relative;
+  color: rgba(247, 244, 238, 0.8);
+  transition: color 200ms var(--ease-out);
+}
+
+/* Área de toque de 44 px sem mexer no visual: o link tem 34 px de altura (o fio da seção ativa fica colado na base
+   do menu), e esta camada invisível estende o clique 5 px para cima e para baixo. */
+.nav-link::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+
+.nav-link[aria-current="true"],
+.nav-link:hover {
+  color: #d4ad63;
+}
+
+.site-header[data-tone="light"][data-scrolled="true"] .nav-link {
+  color: rgba(8, 8, 8, 0.7);
+}
+
+.site-header[data-tone="light"][data-scrolled="true"] .nav-link[aria-current="true"],
+.site-header[data-tone="light"][data-scrolled="true"] .nav-link:hover {
+  color: #080808;
+}
+
+.menu-toggle {
+  color: #d4ad63;
+  transition: color 200ms var(--ease-out);
+}
+
+.site-header[data-tone="light"][data-scrolled="true"]:not([data-menu-open="true"]) .menu-toggle {
+  color: #080808;
+}
+
+/* Barra de progresso de leitura: presa à rolagem da página. Sem suporte a animation-timeline, ela não aparece. */
+.scroll-progress {
+  transform: scaleX(0);
+  transform-origin: left center;
+  background-color: #d4ad63;
+  transition: background-color 200ms var(--ease-out);
+}
+
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root block);
+  }
 }

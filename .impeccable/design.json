@@ -1,0 +1,327 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T00:00:00Z",
+  "title": "Design System: Restaurante Comilância",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Preto de Toalha",
+        "canonical": "#080808",
+        "tonalRamp": [
+          "#080808",
+          "#141414",
+          "#1D1D1D",
+          "#242424",
+          "#3A3A3A",
+          "#5C5C5C",
+          "#9A9A9A",
+          "#E8E8E8"
+        ]
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "Dourado de Talher",
+        "canonical": "#D4AD63",
+        "tonalRamp": [
+          "#2B2109",
+          "#4A3A14",
+          "#6B5420",
+          "#9C7D36",
+          "#BC9850",
+          "#D4AD63",
+          "#E9D3A6",
+          "#F7EEDC"
+        ]
+      },
+      "champagne": {
+        "role": "secondary",
+        "displayName": "Champagne de Guardanapo",
+        "canonical": "#E5D3B3",
+        "tonalRamp": [
+          "#2F2619",
+          "#4C3F2A",
+          "#6B5940",
+          "#93805F",
+          "#B9A380",
+          "#D3C09C",
+          "#E5D3B3",
+          "#F5EDDF"
+        ]
+      },
+      "graphite": {
+        "role": "secondary",
+        "displayName": "Grafite de Sombra",
+        "canonical": "#242424",
+        "tonalRamp": [
+          "#0D0D0D",
+          "#161616",
+          "#1D1D1D",
+          "#242424",
+          "#3C3C3C",
+          "#616161",
+          "#9E9E9E",
+          "#EAEAEA"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Creme de Porcelana",
+        "canonical": "#F7F4EE",
+        "tonalRamp": [
+          "#262521",
+          "#3D3B35",
+          "#57544C",
+          "#7C7870",
+          "#A8A49B",
+          "#CFCBC2",
+          "#E8E5DE",
+          "#F7F4EE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "A frase da casa na abertura. Sobe linha a linha de dentro de uma máscara."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de seção, quase sempre com uma palavra em itálico champagne."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Frases curtas de atmosfera em itálico, como \"Desde 1991\"."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Parágrafos e descrições, presos a 48rem de medida."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Olho de seção e rótulo de botão: 11px, caixa-alta, muito tracking."
+      }
+    },
+    "shadows": [
+      {
+        "name": "header-scrolled",
+        "value": "0 14px 32px -22px rgba(0, 0, 0, 0.85)",
+        "purpose": "Única sombra do sistema. Separa o cabeçalho fixo do conteúdo depois que a página rola."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-editorial",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Curva de todas as transições em CSS (no GSAP, a ease-editorial-gsap): sai rápido e assenta devagar."
+      },
+      {
+        "name": "ease-editorial-gsap",
+        "value": "power4.out",
+        "purpose": "A mesma curva no vocabulário do GSAP, usada nas entradas do hero e das seções."
+      },
+      {
+        "name": "duration-ui",
+        "value": "250ms",
+        "purpose": "Cabeçalho encolhendo e escurecendo ao rolar."
+      },
+      {
+        "name": "duration-hover",
+        "value": "500ms",
+        "purpose": "Troca de cor em botões, links e ícones."
+      },
+      {
+        "name": "duration-reveal",
+        "value": "600ms",
+        "purpose": "Entrada de bloco ao cruzar a borda da tela."
+      },
+      {
+        "name": "duration-photo",
+        "value": "700ms",
+        "purpose": "Zoom de 3% da fotografia no hover, só com mouse."
+      },
+      {
+        "name": "duration-mask",
+        "value": "900ms",
+        "purpose": "Linha de título subindo de dentro da máscara."
+      },
+      {
+        "name": "duration-hero",
+        "value": "1100ms",
+        "purpose": "Entrada dos blocos de texto do hero."
+      },
+      {
+        "name": "stagger-hero",
+        "value": "0.14s",
+        "purpose": "Intervalo entre os elementos da abertura."
+      },
+      {
+        "name": "stagger-mask",
+        "value": "0.08s",
+        "purpose": "Intervalo entre as linhas de um mesmo título."
+      },
+      {
+        "name": "scroll-smoothing",
+        "value": "0.45s power3.out (gsap.quickTo)",
+        "purpose": "Suavização única dos efeitos presos à rolagem: transforma os degraus da roda do mouse em deslize, sem passar do ponto. No toque, nenhuma."
+      },
+      {
+        "name": "reveal-start",
+        "value": "top bottom-=80px",
+        "purpose": "Ponto em que um bloco começa a aparecer; dispara uma vez por carregamento."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "fade 400ms, sem transform",
+        "purpose": "Com prefers-reduced-motion nenhum transform é escrito: só opacidade, curta."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão dourado",
+      "kind": "button",
+      "refersTo": "button-gold",
+      "description": "Ação principal da página; no máximo um por tela.",
+      "html": "<a class=\"ds-btn ds-btn-gold\" href=\"#\">Conheça nossa gastronomia<svg class=\"ds-btn-arrow\" viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M1 8h12M9 4l4 4-4 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg></a>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 1rem 1.75rem; border-radius: 0; font-family: Manrope, system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; text-decoration: none; transition: background-color 500ms cubic-bezier(0.22,1,0.36,1), color 500ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:focus-visible { outline: 2px solid #D4AD63; outline-offset: 4px; } .ds-btn-arrow { transition: transform 500ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:hover .ds-btn-arrow { transform: translateX(4px); } .ds-btn-gold { background: #D4AD63; color: #080808; } .ds-btn-gold:hover { background: #E5D3B3; } .ds-btn-gold:active { background: #BC9850; }"
+    },
+    {
+      "name": "Botão escuro",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Ação principal sobre fundo claro (seções champagne).",
+      "html": "<a class=\"ds-btn ds-btn-dark\" href=\"#\">Ver o cardápio</a>",
+      "css": ".ds-btn-dark { background: #080808; color: #F7F4EE; } .ds-btn-dark:hover { background: #242424; } .ds-btn-dark:active { background: #3A3A3A; } .ds-btn-dark:focus-visible { outline: 2px solid #D4AD63; outline-offset: 4px; }"
+    },
+    {
+      "name": "Botão de contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação secundária; herda a cor do texto em volta.",
+      "html": "<a class=\"ds-btn ds-btn-outline\" href=\"#\">Como chegar</a>",
+      "css": ".ds-btn-outline { background: transparent; color: #F7F4EE; border: 1px solid currentColor; } .ds-btn-outline:hover { background: color-mix(in srgb, currentColor 10%, transparent); } .ds-btn-outline:focus-visible { outline: 2px solid #D4AD63; outline-offset: 4px; }"
+    },
+    {
+      "name": "Olho de seção",
+      "kind": "custom",
+      "refersTo": "eyebrow",
+      "description": "Fio dourado de 40px mais rótulo em caixa-alta: anuncia a seção sem moldura.",
+      "html": "<p class=\"ds-eyebrow\"><span class=\"ds-eyebrow-rule\" aria-hidden=\"true\"></span>Nossa gastronomia</p>",
+      "css": ".ds-eyebrow { display: flex; align-items: center; gap: 16px; margin: 0 0 24px; font-family: Manrope, system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.28em; color: #D4AD63; } .ds-eyebrow-rule { display: block; width: 40px; height: 1px; background: #D4AD63; }"
+    },
+    {
+      "name": "Título de seção",
+      "kind": "custom",
+      "refersTo": "section-title",
+      "description": "Serifa grande com a palavra-chave em itálico champagne; entra por máscara.",
+      "html": "<h2 class=\"ds-title\"><span class=\"ds-title-mask\"><span class=\"ds-title-line\">Três caminhos <em>para o seu almoço.</em></span></span></h2>",
+      "css": ".ds-title { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 3rem; font-weight: 500; line-height: 1.02; color: #F7F4EE; } .ds-title-mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; } .ds-title-line { display: block; } .ds-title em { font-style: italic; color: #E5D3B3; } @media (min-width: 768px) { .ds-title { font-size: 3.75rem; } }"
+    },
+    {
+      "name": "Filtro da galeria",
+      "kind": "chip",
+      "refersTo": "gallery-filter",
+      "description": "Botão retangular de categoria; o ativo inverte para fundo dourado.",
+      "html": "<div><button class=\"ds-chip ds-chip-active\" type=\"button\" aria-pressed=\"true\">Todos</button><button class=\"ds-chip\" type=\"button\" aria-pressed=\"false\">Japonesa</button></div>",
+      "css": ".ds-chip { padding: 10px 16px; border: 1px solid rgba(247,244,238,0.2); background: transparent; color: rgba(247,244,238,0.7); font-family: Manrope, system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.18em; cursor: pointer; transition: color 500ms cubic-bezier(0.22,1,0.36,1), border-color 500ms cubic-bezier(0.22,1,0.36,1), background-color 500ms cubic-bezier(0.22,1,0.36,1); } .ds-chip:hover { border-color: #D4AD63; color: #D4AD63; } .ds-chip:focus-visible { outline: 2px solid #D4AD63; outline-offset: 4px; } .ds-chip-active { background: #D4AD63; border-color: #D4AD63; color: #080808; }"
+    },
+    {
+      "name": "Selo de funcionamento",
+      "kind": "custom",
+      "refersTo": "open-status",
+      "description": "Ponto pulsante e uma linha: a informação mais perecível da página.",
+      "html": "<p class=\"ds-status\"><span class=\"ds-status-dot\" aria-hidden=\"true\"></span>Aberto agora · até às 16h</p>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: Manrope, system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.18em; color: rgba(247,244,238,0.9); } .ds-status-dot { position: relative; display: block; width: 7px; height: 7px; border-radius: 9999px; background: #D4AD63; } .ds-status-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: #D4AD63; opacity: 0.6; animation: ds-pulse 2.4s cubic-bezier(0.22,1,0.36,1) infinite; } @keyframes ds-pulse { to { transform: scale(2.6); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .ds-status-dot::after { animation: none; } }"
+    },
+    {
+      "name": "Cartão de gastronomia",
+      "kind": "card",
+      "refersTo": "gastronomy-card",
+      "description": "A fotografia é o cartão: sem fundo, sem borda, com zoom discreto no hover.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card-frame\"><span class=\"ds-card-photo\"></span></span><span class=\"ds-card-eyebrow\">À quilo</span><span class=\"ds-card-title\">Buffet e culinária brasileira</span><span class=\"ds-card-text\">Buffet a quilo, com o sabor da cozinha brasileira de todos os dias.</span></a>",
+      "css": ".ds-card { display: block; text-decoration: none; color: #F7F4EE; } .ds-card-frame { display: block; overflow: hidden; height: 260px; } .ds-card-photo { display: block; height: 100%; width: 100%; background: linear-gradient(160deg, #3A3A3A, #141414); transition: transform 700ms cubic-bezier(0.22,1,0.36,1); } @media (hover: hover) { .ds-card:hover .ds-card-photo { transform: scale(1.03); } } .ds-card-eyebrow { display: block; margin-top: 24px; font-family: Manrope, system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.28em; color: #D4AD63; } .ds-card-title { display: block; margin-top: 12px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.875rem; line-height: 1.1; } .ds-card-text { display: block; margin-top: 8px; font-family: Manrope, system-ui, sans-serif; font-size: 1rem; line-height: 1.625; color: rgba(247,244,238,0.85); } .ds-card:focus-visible { outline: 2px solid #D4AD63; outline-offset: 4px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Mesa Posta",
+    "overview": "A página é a mesa arrumada antes de o salão abrir. A toalha é preta — preto profundo, quase sem brilho —, o talher é dourado, e a comida é a única cor forte que entra em cena. Tudo o que o site desenha existe para não disputar com a fotografia: o fundo recua, a tipografia se comporta, e o prato fica no centro da luz.\n\nDaí vem a disciplina do sistema. O dourado aparece em dose pequena e quase sempre fina: um fio de um pixel antes do olho de seção, uma linha de letra pequena em caixa-alta, a seta de um botão. Quando ele toma uma área inteira, é porque ali está a ação principal da página — e só ela. A serifa fala pela casa: é com ela que o restaurante diz \"Da nossa família para a sua\" e \"Desde 1991\". A sans-serif cuida da informação de serviço, aquela que a pessoa precisa ler com pressa: horário, endereço, botão, rótulo.\n\nA atmosfera é de salão à meia-luz, mas o site é de almoço, e isso impede o excesso: nada de brilho, nada de dourado metálico, nada de sombra fazendo as coisas levitarem. A profundidade vem de camada sobre camada de preto e de fios finos, como a mesa vista de cima. Um grão de película cobre a foto de abertura — ele disfarça a baixa resolução sem borrar, e dá à imagem a textura de uma lembrança, não de um banner.",
+    "keyCharacteristics": [
+      "Preto como toalha: a fotografia é a única fonte de cor saturada",
+      "Dourado em fio e em letra pequena, nunca em área decorativa",
+      "Duas vozes tipográficas: serifa para a casa, sans para o serviço",
+      "Canto reto em tudo; círculo pleno só em alvo de toque",
+      "Nada levita: profundidade por camada e por fio, não por sombra",
+      "Movimento lento e editorial, sempre desligável"
+    ],
+    "rules": [
+      {
+        "name": "A Regra da Toalha Escura",
+        "body": "A única cor saturada da página é a comida. Nenhum bloco, cartão ou faixa recebe cor própria para \"animar\" a seção — se um trecho parece vazio, a resposta é fotografia ou respiro, nunca um retângulo colorido.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra do Fio",
+        "body": "O dourado entra como linha de um pixel e como letra de 11px em caixa-alta. Preencher uma área inteira com ele é reservado ao botão de ação principal, no máximo um por tela.",
+        "section": "colors"
+      },
+      {
+        "name": "A Regra das Duas Vozes",
+        "body": "Serifa para o que a casa diz de si; sans para o que a pessoa precisa fazer ou conferir. Um horário nunca aparece em Cormorant; uma frase de tradição nunca aparece em Manrope.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra do Olho Dourado",
+        "body": "Todo título de seção é precedido por um fio dourado de 40px e um rótulo de 11px em caixa-alta. É o par que avisa, sem moldura nem fundo, que uma seção começou.",
+        "section": "typography"
+      },
+      {
+        "name": "A Regra da Mesa Posta",
+        "body": "Se um elemento parece precisar de sombra para se destacar, o problema é de espaço ou de contraste, não de elevação. Aumente o respiro, troque o tom do fundo ou use um fio — não adicione box-shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar o preto (#080808) como fundo padrão e deixar a fotografia ser a única cor saturada da tela.",
+      "Do aplicar o dourado (#D4AD63) em fio de 1px, em rótulo de 11px e no botão principal — no máximo um botão dourado por tela.",
+      "Do separar seções por respiro vertical: 7rem no celular, 10rem a partir de 768px.",
+      "Do escrever título em Cormorant Garamond e informação de serviço em Manrope.",
+      "Do manter canto reto, deixando o círculo pleno apenas para alvos de toque de 44px.",
+      "Do animar só opacity e transform, na curva cubic-bezier(0.22, 1, 0.36, 1) (ou power4.out no GSAP).",
+      "Do fazer toda entrada começar do HTML visível, para que nada desapareça se o JavaScript falhar.",
+      "Do oferecer uma versão sem deslocamento para prefers-reduced-motion, verificando que nenhum transform é escrito nesse modo.",
+      "Do medir alturas de tela cheia em svh.",
+      "Do manter o contorno de foco dourado de 2px com 4px de afastamento em tudo que recebe foco."
+    ],
+    "donts": [
+      "Don't adicionar box-shadow a cartão, botão ou seção: a única sombra do sistema é a do cabeçalho rolado.",
+      "Don't arredondar cantos de cartão, botão, campo ou fotografia.",
+      "Don't usar branco puro (#FFFFFF) sobre o preto — o texto é creme (#F7F4EE), em 85% a 90% quando secundário.",
+      "Don't preencher áreas grandes com dourado nem usar degradê metálico: ele é fio e letra.",
+      "Don't pôr dois pixels de borda; hairline de 1px com opacidade baixa é a regra.",
+      "Don't colocar fundo colorido atrás de um bloco para dar destaque — aumente o respiro ou use fotografia.",
+      "Don't animar width, height, top ou left, e nem repintar a foto de abertura ou os degradês a cada quadro.",
+      "Don't deixar legenda ou informação essencial só no hover: no toque ela não existe.",
+      "Don't usar vh para alturas de tela cheia no celular.",
+      "Don't publicar preço, prato ou avaliação sem origem oficial — a regra de conteúdo vale também para o que o design pede."
+    ]
+  }
+}

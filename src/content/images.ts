@@ -11,21 +11,18 @@ export const logo: ImageRef = {
   alt: "Logotipo oficial do Restaurante Comilância, desde 1991",
 };
 
-// Vídeos do Hero, um por formato de tela, regravados com crossfade para o loop não ter emenda.
-// Cada pôster é o primeiro quadro do vídeo e serve de fundo enquanto ele carrega; ficam aqui,
-// fora de `images`, para não entrarem na regra "cada foto uma vez".
+/*
+ * Vídeo do Hero: um só, vertical (1080×1920, 11 s, sem áudio), no celular e no desktop. O loop já tem a transição do
+ * fim para o começo embutida. WebM (AV1) primeiro, MP4 (H.264) como reserva. O pôster é o primeiro quadro do vídeo.
+ */
 export const heroVideo = {
-  desktop: "/videos/comilancia-fundo-desktop.mp4",
-  mobile: "/videos/comilancia-fundo-celular.mp4",
-  posterDesktop: "/videos/poster-desktop.webp",
-  posterMobile: "/videos/poster-celular.webp",
+  webm: "/videos/hero-retrato.webm",
+  mp4: "/videos/hero-retrato.mp4",
+  poster: "/videos/hero-retrato-poster.webp",
+  alt: "Guiozas douradas com cebolinha num prato de cerâmica, com shoyu ao lado, na mesa do Restaurante Comilância",
 } as const;
 
 export const images = {
-  hero: {
-    src: "/images/hero/cozido-carne-legumes.webp",
-    alt: "Prato com carne, legumes e arroz, servido no Restaurante Comilância",
-  },
   story: {
     src: "/images/historia/cozinha-ovos-torta.webp",
     alt: "Torta salgada, couve refogada e ovos mexidos no buffet do Comilância",

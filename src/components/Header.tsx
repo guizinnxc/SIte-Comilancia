@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useScroll } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigation, restaurant } from "../content/site";
 import { headerOffset } from "../lib/headerOffset";
-import { EASE } from "../lib/motion";
+import { GSAP_EASE, gsap, useGSAP } from "../lib/motion";
+import { usePresence } from "../lib/usePresence";
 import { trapTab } from "../lib/trapTab";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useMotionLevel } from "../lib/useMotionLevel";
@@ -11,89 +11,162 @@ import { Logo } from "./ui";
 
 // Mesmo ponto de quebra xl do Tailwind: daqui para cima, a navegação fica no cabeçalho e o painel some.
 const DESKTOP_QUERY = "(min-width: 1280px)";
-// Depois desta rolagem (em px), o cabeçalho ganha fundo sólido e a marca diminui.
-const SCROLL_THRESHOLD = 80;
-// Uma seção vira ativa quando o topo dela passa desta fração da altura da tela.
-const ACTIVE_LINE = 0.4;
 // Tempo máximo de espera pelo fim da rolagem iniciada por um clique (ms).
 const CLICK_RELEASE_MS = 3000;
+// Largura base do fio da seção ativa (a mesma de .nav-indicator no CSS): o fio chega à largura do link por scaleX.
+const INDICATOR_BASE = 100;
 
 const SECTION_IDS = navigation.map((item) => item.href.slice(1));
 const FIRST_SECTION = SECTION_IDS[0] ?? "inicio";
 const LAST_SECTION = SECTION_IDS[SECTION_IDS.length - 1] ?? FIRST_SECTION;
 
-function isAtBottom() {
-  return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-}
-
-/* Seção ativa pela posição da rolagem. Lê só o topo de cada seção, uma vez por quadro. */
-function readActiveSection(): string {
-  if (isAtBottom()) return LAST_SECTION;
-
-  const line = window.innerHeight * ACTIVE_LINE;
-  let current = FIRST_SECTION;
-  for (const id of SECTION_IDS) {
-    const element = document.getElementById(id);
-    if (element && element.getBoundingClientRect().top <= line) current = id;
-  }
-  return current;
-}
-
-/* A rolagem iniciada por um clique terminou quando a seção alcançou a altura de rolagem. */
-function hasReachedSection(id: string) {
-  if (isAtBottom()) return true;
-  // A primeira seção não desce até a altura de rolagem: chegar ao topo da página já basta.
-  if (id === FIRST_SECTION) return window.scrollY <= 0;
-  const element = document.getElementById(id);
-  if (!element) return true;
-  return Math.abs(element.getBoundingClientRect().top - headerOffset()) < 3;
-}
-
+/*
+ * Cabeçalho que acompanha a rolagem, sem listener de rolagem: tudo vem de IntersectionObserver, que só avisa quando
+ * algo cruza uma linha, e o visual é CSS (index.css, bloco "Cabeçalho").
+ *
+ * - Sentinela do topo (80px): quando sai da tela, o cabeçalho ganha data-scrolled. O fundo escurece, a marca vai a
+ *   75% por transform e a sombra (pseudo-elemento) aparece. A altura do cabeçalho não muda.
+ * - Faixa de 1px na altura onde as seções pousam ao pular pelo menu (scroll-padding-top): a seção que está nela é a
+ *   ativa (aria-current) e dá o tom do cabeçalho (data-tone="light" sobre as seções champagne).
+ * - Sentinela do fim da página: no fim da rolagem, a última seção vira a ativa, mesmo que não chegue à faixa.
+ * - O fio da seção ativa é um elemento só, que anda por translateX + scaleX. Acima da primeira seção não há fio.
+ */
 export function Header() {
-  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState(FIRST_SECTION);
   const { level } = useMotionLevel();
   const reduce = level === "reduced";
-  // Progresso de leitura da página inteira (0 no topo, 1 no fim).
-  const { scrollYProgress } = useScroll();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const headerRef = useRef<HTMLElement>(null);
+  const topSentinelRef = useRef<HTMLDivElement>(null);
+  const endSentinelRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   // Enquanto a rolagem de um clique não termina, o destaque fica no item clicado.
   const clickedRef = useRef<string | null>(null);
   const releaseTimerRef = useRef<number | undefined>(undefined);
+  // Última leitura dos observadores, para recalcular a seção ativa quando o clique é liberado.
+  const readingRef = useRef<{ band: string | null; atBottom: boolean }>({ band: null, atBottom: false });
 
-  // Estado da rolagem e seção ativa. Os eventos são agrupados: no máximo uma leitura por quadro.
+  const applyReading = () => {
+    const { band, atBottom } = readingRef.current;
+    const next = atBottom ? LAST_SECTION : band;
+    if (!next) return;
+    const clicked = clickedRef.current;
+    if (clicked) {
+      // A rolagem do clique terminou quando a seção clicada chega à faixa (ou a página chega ao fim).
+      if (next !== clicked) return;
+      clickedRef.current = null;
+      window.clearTimeout(releaseTimerRef.current);
+    }
+    setActive(next);
+  };
+
+  // Saiu do topo: data-scrolled no cabeçalho, sem re-render.
   useEffect(() => {
-    let quadro = 0;
-    const update = () => {
-      quadro = 0;
-      setScrolled(window.scrollY > SCROLL_THRESHOLD);
+    const header = headerRef.current;
+    const sentinel = topSentinelRef.current;
+    if (!header || !sentinel) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) header.dataset.scrolled = String(!entry.isIntersecting);
+    });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
-      const clicked = clickedRef.current;
-      if (clicked) {
-        if (hasReachedSection(clicked)) clickedRef.current = null;
-        return;
-      }
-      setActive(readActiveSection());
+  // Seção ativa e tom do cabeçalho pela faixa de 1px; fim da página pela sentinela de baixo.
+  useEffect(() => {
+    const header = headerRef.current;
+    const end = endSentinelRef.current;
+    if (!header || !end) return;
+
+    let band: IntersectionObserver | null = null;
+    const blocks = () => Array.from(document.querySelectorAll<HTMLElement>("#conteudo > *, footer"));
+
+    const build = () => {
+      band?.disconnect();
+      // 1px abaixo da linha de pouso: duas seções que se encostam bem nela não disputam a faixa.
+      const line = Math.round(headerOffset()) + 1;
+      band = new IntersectionObserver(
+        (entries) => {
+          // Só conta quem ocupa a faixa de fato: uma seção que apenas encosta nela pela borda (altura 0) fica de fora.
+          const inside = entries.filter((entry) => entry.isIntersecting && entry.intersectionRect.height > 0);
+          inside.sort((a, b) => b.intersectionRect.height - a.intersectionRect.height);
+          const current = inside[0]?.target as HTMLElement | undefined;
+          if (!current) return;
+          header.dataset.tone = current.dataset.headerTone === "light" ? "light" : "dark";
+          if (SECTION_IDS.includes(current.id)) {
+            readingRef.current.band = current.id;
+            applyReading();
+          }
+        },
+        { rootMargin: `-${line}px 0px -${Math.max(0, window.innerHeight - line - 1)}px 0px` },
+      );
+      blocks().forEach((block) => band?.observe(block));
     };
 
-    const agendar = () => {
-      if (!quadro) quadro = requestAnimationFrame(update);
-    };
+    const bottom = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
+      readingRef.current.atBottom = entry.isIntersecting;
+      applyReading();
+    });
+    bottom.observe(end);
 
-    update();
-    window.addEventListener("scroll", agendar, { passive: true });
-    window.addEventListener("resize", agendar);
+    // A faixa é medida em px a partir da altura da tela: refeita quando a janela muda de tamanho (não a cada quadro).
+    build();
+    window.addEventListener("resize", build);
     return () => {
-      window.removeEventListener("scroll", agendar);
-      window.removeEventListener("resize", agendar);
-      cancelAnimationFrame(quadro);
+      band?.disconnect();
+      bottom.disconnect();
+      window.removeEventListener("resize", build);
       window.clearTimeout(releaseTimerRef.current);
     };
+    // applyReading só lê refs e o setState estável.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /*
+   * Fio da seção ativa: vai até o link ativo por transform (250ms, --ease-in-out). Quando aparece (saindo do Hero) ele
+   * já nasce no lugar, sem deslizar a partir do zero. Recalculado quando as fontes chegam e quando a janela muda.
+   */
+  const indicatorShownRef = useRef(false);
+  useLayoutEffect(() => {
+    const indicator = indicatorRef.current;
+    const nav = navRef.current;
+    if (!indicator || !nav) return;
+
+    const place = () => {
+      const link = nav.querySelector<HTMLAnchorElement>(`a[href="#${active}"]`);
+      if (!link || active === FIRST_SECTION || !isDesktop) {
+        indicator.style.opacity = "0";
+        indicatorShownRef.current = false;
+        return;
+      }
+      const transform = `translateX(${link.offsetLeft}px) scaleX(${link.offsetWidth / INDICATOR_BASE})`;
+      if (!indicatorShownRef.current) {
+        indicator.style.transition = "none";
+        indicator.style.transform = transform;
+        void indicator.offsetWidth;
+        indicator.style.transition = "";
+      } else {
+        indicator.style.transform = transform;
+      }
+      indicator.style.opacity = "1";
+      indicatorShownRef.current = true;
+    };
+
+    place();
+    const replace = () => {
+      indicatorShownRef.current = false;
+      place();
+    };
+    document.fonts?.ready.then(replace);
+    window.addEventListener("resize", replace);
+    return () => window.removeEventListener("resize", replace);
+  }, [active, isDesktop]);
 
   // Ao girar a tela ou ampliar a janela, o painel some: sem fechar o menu, a rolagem da página ficaria travada.
   useEffect(() => {
@@ -136,6 +209,36 @@ export function Header() {
     wasOpenRef.current = menuOpen;
   }, [menuOpen]);
 
+  /*
+   * Painel do menu do celular: entra e sai em fade (GSAP), e fica montado até o fade de saída terminar. Ao abrir, os
+   * links sobem um depois do outro e os contatos aparecem por último; com movimento reduzido, tudo só em fade curto.
+   */
+  const { mounted: panelMounted } = usePresence(menuOpen, panelRef, {
+    hidden: { opacity: 0 },
+    shown: { opacity: 1 },
+    duration: reduce ? 0.4 : 0.5,
+    ease: GSAP_EASE,
+  });
+  useGSAP(
+    () => {
+      const panel = panelRef.current;
+      if (!panel || !menuOpen) return;
+      const items = panel.querySelectorAll("[data-menu-item]");
+      const extra = panel.querySelector("[data-menu-extra]");
+      if (reduce) {
+        gsap.fromTo([...items, extra], { opacity: 0 }, { opacity: 1, duration: 0.4, ease: GSAP_EASE });
+        return;
+      }
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.7, delay: 0.12, stagger: 0.06, ease: GSAP_EASE },
+      );
+      if (extra) gsap.fromTo(extra, { opacity: 0 }, { opacity: 1, duration: 0.8, delay: 0.5, ease: "power1.out" });
+    },
+    { dependencies: [menuOpen, panelMounted, reduce] },
+  );
+
   const closeMenu = () => setMenuOpen(false);
 
   const selectSection = (id: string) => {
@@ -144,52 +247,57 @@ export function Header() {
     window.clearTimeout(releaseTimerRef.current);
     releaseTimerRef.current = window.setTimeout(() => {
       clickedRef.current = null;
-      setActive(readActiveSection());
+      applyReading();
     }, CLICK_RELEASE_MS);
   };
 
-  // Com o menu aberto ou a página rolada, o cabeçalho fica sólido; no topo, transparente sobre o vídeo.
-  const solid = scrolled || menuOpen;
-
   return (
     <>
+      {/* Sentinelas: o topo (80px de rolagem) e o fim da página. Posicionadas no html, fora do fluxo. */}
+      <div
+        ref={topSentinelRef}
+        aria-hidden="true"
+        data-testid="header-sentinel"
+        className="pointer-events-none absolute left-0 top-0 h-20 w-px"
+      />
+      <div ref={endSentinelRef} aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-1 w-px" />
+
       <header
-        className={`fixed inset-x-0 top-0 z-50 text-cream transition-[padding,box-shadow] duration-[250ms] ease-editorial motion-reduce:transition-none ${
-          solid ? "py-3" : "py-5 md:py-7"
-        } ${scrolled && !menuOpen ? "shadow-[0_14px_32px_-22px_rgba(0,0,0,0.85)]" : ""}`}
+        ref={headerRef}
+        data-motion-keep
+        data-scrolled="false"
+        data-tone="dark"
+        data-menu-open={menuOpen ? "true" : "false"}
+        data-testid="site-header"
+        className="site-header fixed inset-x-0 top-0 z-50 py-3 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
-        {/* Fundo sólido após a rolagem; no topo, só um degradê escuro discreto sobre o vídeo. */}
+        {/* Fundo sólido após a rolagem (preto, ou champagne sobre as seções claras); no topo, só um degradê discreto. */}
+        <div aria-hidden="true" data-motion-keep className="site-header-bg absolute inset-0 -z-10" />
         <div
           aria-hidden="true"
-          className={`absolute inset-0 -z-10 border-b border-gold/15 bg-ink transition-opacity duration-[250ms] ease-editorial ${
-            solid ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 -z-10 bg-gradient-to-b from-ink/70 to-transparent transition-opacity duration-[250ms] ease-editorial ${
-            solid ? "opacity-0" : "opacity-100"
-          }`}
+          data-motion-keep
+          className="site-header-fade absolute inset-0 -z-10 bg-gradient-to-b from-ink/70 to-transparent"
         />
 
-        {/* Barra de progresso de leitura: só se move com a rolagem da pessoa, por isso fica também com movimento reduzido. */}
-        <motion.div
+        {/* Barra de progresso de leitura: presa à rolagem da página (CSS), também com movimento reduzido. */}
+        <div
           aria-hidden="true"
+          data-motion-keep
           data-testid="scroll-progress"
-          style={{ scaleX: scrollYProgress }}
-          className="absolute inset-x-0 top-0 h-0.5 origin-left bg-gold"
+          className="scroll-progress absolute inset-x-0 top-0 h-0.5"
         />
 
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 md:px-10 lg:px-12">
+        {/* Altura fixa da faixa (a da marca cheia): a marca diminui dentro dela e o cabeçalho nunca muda de altura. */}
+        <div className="relative mx-auto flex h-12 max-w-7xl items-center justify-between gap-6 px-6 md:h-16 md:px-10 lg:px-12">
           <Logo
-            compact={solid}
+            variant="header"
             onClick={() => {
               selectSection("inicio");
               closeMenu();
             }}
           />
 
-          <nav aria-label="Principal" className="hidden items-center gap-5 xl:flex">
+          <nav ref={navRef} aria-label="Principal" className="relative hidden items-center gap-5 xl:flex">
             {navigation.map((item) => {
               const id = item.href.slice(1);
               const isActive = active === id;
@@ -199,27 +307,22 @@ export function Header() {
                   href={item.href}
                   onClick={() => selectSection(id)}
                   aria-current={isActive ? "true" : undefined}
-                  className={`relative py-2 text-[12px] font-medium uppercase tracking-[0.14em] transition-colors duration-500 hover:text-gold after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold after:transition-transform after:duration-500 after:ease-editorial ${
-                    isActive ? "text-gold after:scale-x-100" : "text-cream/80 after:scale-x-0 hover:after:scale-x-100"
-                  }`}
+                  data-motion-keep
+                  className="nav-link py-2 text-[12px] font-medium uppercase tracking-[0.14em]"
                 >
                   {item.label}
                 </a>
               );
             })}
+            <span
+              ref={indicatorRef}
+              aria-hidden="true"
+              data-testid="nav-indicator"
+              className="nav-indicator pointer-events-none absolute -bottom-0.5 left-0 h-px opacity-0"
+            />
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href={restaurant.whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Fale conosco pelo WhatsApp"
-              className="hidden items-center gap-2.5 bg-gold px-5 py-3 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-500 ease-editorial hover:bg-champagne xl:inline-flex"
-            >
-              <WhatsAppIcon width={16} height={16} />
-              Fale conosco
-            </a>
             <button
               ref={toggleRef}
               type="button"
@@ -227,7 +330,8 @@ export function Header() {
               aria-expanded={menuOpen}
               aria-controls="menu-mobile"
               aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-              className="flex h-11 w-11 items-center justify-center text-gold xl:hidden"
+              data-motion-keep
+              className="menu-toggle flex h-11 w-11 items-center justify-center xl:hidden"
             >
               {menuOpen ? <CloseIcon /> : <MenuIcon />}
             </button>
@@ -235,38 +339,23 @@ export function Header() {
         </div>
       </header>
 
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.div
+      {panelMounted && (
+          <div
             id="menu-mobile"
+            data-local="menu"
             ref={panelRef}
             role="dialog"
             aria-modal="true"
             aria-label="Menu de navegação"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduce ? 0.4 : 0.5, ease: EASE }}
-            className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink px-6 pb-10 pt-32 text-cream xl:hidden"
+            className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink pb-10 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-32 text-cream xl:hidden"
           >
             <nav aria-label="Menu mobile">
               <ul>
-                {navigation.map((item, index) => {
+                {navigation.map((item) => {
                   const id = item.href.slice(1);
                   const isActive = active === id;
                   return (
-                    <motion.li
-                      key={item.href}
-                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
-                      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                      // Com movimento reduzido: só fade, sem escalonamento, tudo dentro de 400 ms.
-                      transition={
-                        reduce
-                          ? { duration: 0.4, ease: EASE }
-                          : { delay: 0.12 + index * 0.06, duration: 0.7, ease: EASE }
-                      }
-                      className="border-b border-gold/15"
-                    >
+                    <li key={item.href} data-menu-item className="border-b border-gold/15">
                       <a
                         href={item.href}
                         onClick={() => {
@@ -280,23 +369,18 @@ export function Header() {
                       >
                         <span className="font-serif text-4xl">{item.label}</span>
                       </a>
-                    </motion.li>
+                    </li>
                   );
                 })}
               </ul>
             </nav>
 
-            <motion.div
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5, duration: 0.8 }}
-              className="mt-auto space-y-6 pt-12"
-            >
+            <div data-menu-extra className="mt-auto space-y-6 pt-12">
               <a
                 href={restaurant.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center bg-gold px-6 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-500 hover:bg-champagne"
+                className="flex w-full items-center justify-center bg-gold px-6 py-4 text-[14px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-500 hover:bg-champagne"
               >
                 Fale conosco
               </a>
@@ -321,10 +405,9 @@ export function Header() {
                   <PinIcon className="mt-0.5 shrink-0 text-gold" /> {restaurant.address.full}
                 </li>
               </ul>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+          </div>
+      )}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { Button, Reveal, SectionHeading } from "./ui";
 
 export function Reviews() {
   return (
-    <section id="avaliacoes" className="relative overflow-hidden bg-champagne py-28 text-ink md:py-40">
+    <section id="avaliacoes" data-header-tone="light" className="relative overflow-hidden bg-champagne py-28 text-ink md:py-40">
       {/* Com cartões, as aspas ficam ao fundo; sem eles, as aspas douradas fazem parte da composição. */}
       {reviews.length > 0 && (
         <div
@@ -75,7 +75,7 @@ export function Reviews() {
                 Conte como foi a sua visita. As avaliações verificadas dos nossos clientes são publicadas aqui, sempre
                 com a fonte identificada.
               </p>
-              <div className="flex flex-col gap-4 sm:flex-row">
+              <div className="flex flex-col items-start gap-4 max-sm:items-stretch sm:flex-row sm:flex-wrap">
                 <Button href={restaurant.reviewFormUrl} external variant="dark" showArrow>
                   Deixe a sua avaliação
                 </Button>

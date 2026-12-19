@@ -7,3 +7,9 @@ playwright-report
 .medicoes/
 comilancia-site.zip
 *.tsbuildinfo
+
+# Prints e relatório do teste no celular
+teste-mobile/
+
+# Prints de revisão do design
+.impeccable/review/

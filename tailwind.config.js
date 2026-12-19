@@ -23,7 +23,9 @@ export default {
         eyebrow: "0.28em",
       },
       transitionTimingFunction: {
-        editorial: "cubic-bezier(0.22, 1, 0.36, 1)",
+        // Os mesmos tokens do index.css (--ease-out e --ease-in-out): uma curva só, em CSS e no Tailwind.
+        editorial: "var(--ease-out)",
+        "editorial-in-out": "var(--ease-in-out)",
       },
     },
   },

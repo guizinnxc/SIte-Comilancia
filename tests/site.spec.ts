@@ -168,11 +168,13 @@ test.describe("galeria", () => {
 test.describe("movimento reduzido", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-  test("mantém o vídeo e troca o filtro sem animar", async ({ page }) => {
+  test("o vídeo do Hero toca sem botão e o filtro troca sem animar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    await page.waitForSelector("#contato");
+    await expect.poll(() => page.locator("#inicio video").evaluate((el: HTMLVideoElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    await expect(page.locator("#inicio button")).toHaveCount(0);
     await openGallery(page);
-    await expect(page.locator("#inicio video")).toHaveCount(1);
-    await expect(page.getByTestId("video-toggle")).toBeVisible();
 
     const { frames } = await sampleFilter(page, "Buffet", "couve-linguica-carne");
     expect(Math.max(...frames.map((frame) => frame.scale))).toBe(0);
@@ -331,8 +333,10 @@ test.describe("layout", () => {
   test("botão outline responde ao hover", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openSite(page);
+    // O Hero não tem mais botões: o botão outline do site fica nas Avaliações.
+    await scrollToSection(page, "avaliacoes");
     await page.waitForTimeout(1800);
-    const button = page.locator('#inicio a[href="#contato"]');
+    const button = page.locator("#avaliacoes").getByRole("link", { name: "Ver no Instagram" });
     const background = () => button.evaluate((element) => getComputedStyle(element).backgroundColor);
     const before = await background();
     await button.hover();

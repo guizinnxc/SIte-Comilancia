@@ -10,7 +10,7 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-gold/15 bg-ink text-cream/70">
+    <footer data-local="rodape" className="border-t border-gold/15 bg-ink text-cream/70">
       <div className="mx-auto grid max-w-7xl gap-14 px-6 py-20 md:grid-cols-2 md:px-10 lg:grid-cols-12 lg:px-12">
         <div className="lg:col-span-4">
           <Logo />
@@ -18,7 +18,7 @@ export function Footer() {
         </div>
 
         <nav aria-label="Rodapé" className="lg:col-span-2">
-          <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">Navegação</p>
+          <p className="text-[14px] font-medium uppercase tracking-eyebrow text-gold">Navegação</p>
           {/* Cada link tem 44 px de altura (área de toque); o mt-3 compensa o respiro interno do primeiro. */}
           <ul className="mt-3 text-sm">
             {navigation.map((item) => (
@@ -31,17 +31,17 @@ export function Footer() {
           </ul>
         </nav>
 
-        <div className="space-y-3 text-sm leading-relaxed lg:col-span-3">
-          <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">Localização</p>
+        <div className="space-y-3 text-base leading-relaxed lg:col-span-3">
+          <p className="text-[14px] font-medium uppercase tracking-eyebrow text-gold">Localização</p>
           <p className="mt-6">{restaurant.address.full}</p>
-          <p className="pt-2 text-[11px] font-medium uppercase tracking-eyebrow text-gold">Funcionamento</p>
+          <p className="pt-2 text-[14px] font-medium uppercase tracking-eyebrow text-gold">Funcionamento</p>
           <p>
             {restaurant.hours.label}, das {restaurant.hours.range}
           </p>
         </div>
 
         <div className="lg:col-span-3">
-          <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">Contato</p>
+          <p className="text-[14px] font-medium uppercase tracking-eyebrow text-gold">Contato</p>
           {/* Canais de contato em ícones: área de toque de 44 px, ícones de 24 px, sem caixas decorativas. */}
           <ul className="-ml-3 mt-6 flex flex-wrap items-center gap-1">
             <li>
@@ -90,18 +90,27 @@ export function Footer() {
        * No celular, o espaço extra impede que a barra de ação fixa cubra o último texto do rodapé.
        * O WhatsApp flutuante do desktop some enquanto esta faixa está à vista (id observado por ele).
        */}
-      <div id="rodape-final" className="border-t border-cream/10 pb-24 md:pb-0">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
-          <p>
+      <div id="rodape-final" className="border-t border-cream/10 pb-[calc(var(--action-bar)+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-[14px] md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
+          {/* O ano do HTML pré-renderizado é o do build; no navegador vale o ano atual, sem acusar diferença. */}
+          <p suppressHydrationWarning>
             © {year} {restaurant.name}. Todos os direitos reservados.
           </p>
-          {/* Área de toque de 44 px; a margem negativa mantém a faixa com a altura de antes. */}
-          <a
-            href="#inicio"
-            className="-my-3.5 inline-flex min-h-11 items-center self-start uppercase tracking-eyebrow transition-colors hover:text-gold md:self-auto"
-          >
-            Voltar ao topo
-          </a>
+          {/* Área de toque de 44 px; no desktop, a margem negativa mantém a faixa com a altura de antes. */}
+          <div className="flex flex-col items-start md:-my-3.5 md:flex-row md:gap-8">
+            <a
+              href="/privacidade"
+              className="inline-flex min-h-11 items-center uppercase tracking-eyebrow transition-colors hover:text-gold max-sm:tracking-[0.12em]"
+            >
+              Política de privacidade
+            </a>
+            <a
+              href="#inicio"
+              className="inline-flex min-h-11 items-center uppercase tracking-eyebrow transition-colors hover:text-gold max-sm:tracking-[0.12em]"
+            >
+              Voltar ao topo
+            </a>
+          </div>
         </div>
       </div>
     </footer>

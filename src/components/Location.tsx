@@ -1,21 +1,31 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { restaurant, routeUrl } from "../content/site";
-import { ClockIcon, InstagramIcon, PhoneIcon, PinIcon, WhatsAppIcon } from "./Icons";
+import { ClockIcon, PhoneIcon, PinIcon } from "./Icons";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { Button, Reveal, SectionHeading } from "./ui";
 
 const mapEmbedSrc = `https://www.google.com/maps?q=${encodeURIComponent(restaurant.mapQuery)}&output=embed`;
 
-// Ícone claro que passa ao dourado com hover ou foco por teclado; a área de toque tem 44 px.
-const contactLink =
-  "flex h-11 w-11 items-center justify-center text-cream transition-colors duration-300 hover:text-gold focus-visible:text-gold";
-
 export function Location() {
   // O mapa do Google demora: o placeholder fica atrás do iframe até o carregamento terminar.
   const [mapLoaded, setMapLoaded] = useState(false);
+  // Foco dentro do mapa (teclado ou clique): a página perde o foco para o iframe. Marca a moldura para o anel dourado.
+  const mapRef = useRef<HTMLIFrameElement>(null);
+  const [mapFocused, setMapFocused] = useState(false);
+
+  useEffect(() => {
+    const onBlur = () => setTimeout(() => setMapFocused(document.activeElement === mapRef.current), 0);
+    const onFocus = () => setMapFocused(false);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   return (
-    <section id="contato" className="bg-ink py-28 md:py-40">
+    <section id="contato" data-local="localizacao" className="bg-ink py-28 md:py-40">
       <div className="mx-auto grid max-w-7xl gap-16 px-6 md:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12">
         <Reveal className="lg:col-span-5">
           <SectionHeading
@@ -47,39 +57,19 @@ export function Location() {
             </InfoRow>
           </dl>
 
-          <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-3">
+          {/* Só a rota: WhatsApp e Instagram já estão no rodapé e no botão flutuante, e aqui disputavam com ela. */}
+          <div className="mt-12">
             <Button href={routeUrl} external showArrow variant="gold">
               Como chegar
             </Button>
-            <ul className="flex items-center gap-1">
-              <li>
-                <a
-                  href={restaurant.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Falar pelo WhatsApp"
-                  className={contactLink}
-                >
-                  <WhatsAppIcon width={22} height={22} />
-                </a>
-              </li>
-              <li>
-                <a
-                  href={restaurant.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram da Comilância"
-                  className={contactLink}
-                >
-                  <InstagramIcon width={22} height={22} />
-                </a>
-              </li>
-            </ul>
           </div>
         </Reveal>
 
         <Reveal delay={0.15} className="lg:col-span-6 lg:col-start-7">
-          <div className="relative h-[460px] overflow-hidden bg-graphite md:h-[620px]">
+          <div
+            data-map-focus={mapFocused ? "true" : undefined}
+            className="relative h-[460px] overflow-hidden bg-graphite md:h-[620px]"
+          >
             {!mapLoaded && (
               <div
                 data-testid="map-placeholder"
@@ -90,6 +80,7 @@ export function Location() {
               </div>
             )}
             <iframe
+              ref={mapRef}
               title="Mapa do Restaurante Comilância, Miguel Pereira – RJ"
               src={mapEmbedSrc}
               loading="lazy"
@@ -111,7 +102,7 @@ export function Location() {
 function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="relative py-6 pl-10">
-      <dt className="mb-2 text-[11px] font-medium uppercase tracking-eyebrow text-gold">
+      <dt className="mb-2 text-[14px] font-medium uppercase tracking-eyebrow text-gold">
         <span className="absolute left-0 top-7">{icon}</span>
         {label}
       </dt>

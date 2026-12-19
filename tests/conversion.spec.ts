@@ -4,13 +4,14 @@ import { openSite, scrollToSection } from "./helpers";
 test.describe("conversão no celular", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("barra do celular aparece depois do Hero", async ({ page }) => {
+  test("barra do celular já está na primeira tela, parada no lugar", async ({ page }) => {
     await openSite(page);
     const bar = page.getByTestId("mobile-action-bar");
-    await expect(bar).toBeHidden();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     await scrollToSection(page, "historia");
-    await expect(bar).toBeVisible();
+    await expect(bar).toBeInViewport({ ratio: 1 });
 
     const links = bar.getByRole("link");
     await expect(links).toHaveCount(3);
@@ -92,11 +93,32 @@ test.describe("conversão no celular", () => {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     await openSite(page);
-    await expect(page.getByTestId("mobile-action-bar")).toBeHidden();
+    await expect(page.getByTestId("mobile-action-bar")).toBeInViewport({ ratio: 1 });
 
     await scrollToSection(page, "historia");
     await expect(page.getByTestId("mobile-action-bar")).toBeVisible();
     await context.close();
+  });
+
+  test("sem JavaScript, a barra já vem no HTML", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.getByTestId("mobile-action-bar")).toBeInViewport({ ratio: 1 });
+    await context.close();
+  });
+
+  test("no iPhone, a barra fica acima da área do gesto e o rodapé reserva a altura dela", async ({ page }) => {
+    await openSite(page);
+    await expect(page.locator("meta[name=viewport]")).toHaveAttribute("content", /viewport-fit=cover/);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34, bottomMax: 34 } });
+    const bar = page.getByTestId("mobile-action-bar");
+    await expect.poll(async () => (await bar.boundingBox())!.height).toBe(64 + 34);
+    const links = (await bar.getByRole("link").first().boundingBox())!;
+    expect(links.y + links.height).toBeLessThanOrEqual(844 - 34);
+    expect(links.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator("#rodape-final")).toHaveCSS("padding-bottom", "98px");
   });
 });
 

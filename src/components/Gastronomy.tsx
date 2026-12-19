@@ -1,9 +1,14 @@
-import { type ReactNode, type RefObject, useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
 import { gastronomy, menuCategories } from "../content/site";
 import type { GastronomyItem, ImageRef, MenuCategory } from "../types";
-import { useSmoothScroll } from "../lib/useSmoothScroll";
-import { useMotionLevel } from "../lib/useMotionLevel";
+import {
+  MOTION_CONDITIONS,
+  amplitudeFor,
+  gsap,
+  linkToScroll,
+  useGSAP,
+  type MotionConditions,
+} from "../lib/motion";
 import { useTouchLite } from "../lib/useTouchLite";
 import { ArrowIcon } from "./Icons";
 import { Placeholder, SafeImage } from "./SafeImage";
@@ -11,6 +16,8 @@ import { Reveal, SectionHeading } from "./ui";
 
 // A foto chega 12% maior e assenta em 1 quando o cartão sobe ao meio da tela; com movimento reduzido, a metade.
 const ZOOM = 0.12;
+// Enquanto o cartão atravessa a tela, a foto corre ±5% da própria camada, mais devagar que o texto (parallax).
+const PARALLAX = 5;
 
 /*
  * Os três pratos de uma vez, em grade centralizada: foto em cima e texto embaixo. Nada anda para o lado.
@@ -69,14 +76,14 @@ function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }
         <GastronomyPhoto image={item.image} label={item.title} position={item.imagePosition} />
 
         <div className="flex flex-1 flex-col items-center pt-8 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-eyebrow text-gold">{item.eyebrow}</p>
+          <p className="text-[14px] font-medium uppercase tracking-eyebrow text-gold">{item.eyebrow}</p>
           <h3 className="mt-3 font-serif text-3xl font-medium leading-tight text-cream">{item.title}</h3>
-          <p className="mb-5 mt-3 max-w-sm text-sm leading-relaxed text-cream/75 md:text-base">{item.description}</p>
+          <p className="mb-5 mt-3 max-w-sm text-base leading-relaxed text-cream/75">{item.description}</p>
           {/* Área de toque de 44 px; o sublinhado fica só no texto. */}
           <a
             href={item.cta.href}
             {...externalProps}
-            className="group/cta mt-auto inline-flex min-h-11 items-center text-[11px] font-medium uppercase tracking-[0.2em] text-gold transition-colors duration-500 hover:text-champagne"
+            className="group/cta mt-auto inline-flex min-h-11 items-center text-[14px] font-medium uppercase tracking-[0.2em] text-gold transition-colors duration-500 hover:text-champagne"
           >
             <span className="inline-flex items-center gap-3 border-b border-gold/50 pb-1 transition-colors duration-500 group-hover/cta:border-gold">
               {item.cta.label}
@@ -90,8 +97,10 @@ function GastronomyCard({ item, index }: { item: GastronomyItem; index: number }
 }
 
 /*
- * Foto com duas escalas em camadas separadas, para o transform de uma não disputar com o da outra:
- * a da rolagem (aqui, suavizada pela mola) e a do mouse (.card-photo, só com `hover: hover`, em index.css).
+ * Foto com profundidade, em camadas separadas para o transform de uma não disputar com o da outra: o zoom da rolagem
+ * (gastronomy-zoom), o parallax da rolagem (a camada mais alta que a moldura, que corre devagar) e o zoom do mouse
+ * (.card-photo, só com `hover: hover`, em index.css, que é CSS e fica num elemento que o GSAP não toca).
+ * Com mouse, o scrub suavizado faz o zoom e o parallax deslizarem entre os degraus da roda.
  * A moldura existe sempre, com a mesma proporção: sem foto (image null) ela leva o quadro de reserva, e a linha não torce.
  * Em telas baixas (celular deitado) a proporção é 4:3: com 4:5 a foto ficaria mais alta que a tela.
  */
@@ -105,8 +114,33 @@ function GastronomyPhoto({
   position?: string;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
-  // No toque (modo leve) a foto fica na escala final, sem zoom preso à rolagem.
+  // No toque (modo leve) a foto fica na escala final e parada, sem nada preso à rolagem.
   const leve = useTouchLite();
+
+  useGSAP(
+    () => {
+      const frame = frameRef.current;
+      const zoom = frame?.querySelector("[data-testid='gastronomy-zoom']");
+      const layer = frame?.querySelector("[data-depth]");
+      if (!frame || !zoom || !layer || leve) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (context) => {
+        const conditions = context.conditions as MotionConditions;
+        const amplitude = amplitudeFor(conditions);
+        // Zoom: do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela.
+        const zoomTween = gsap.fromTo(zoom, { scale: 1 + ZOOM * amplitude }, { scale: 1, ease: "none", force3D: true });
+        const depthTween = gsap.fromTo(
+          layer,
+          { yPercent: -PARALLAX * amplitude },
+          { yPercent: PARALLAX * amplitude, ease: "none", force3D: true },
+        );
+        linkToScroll(zoomTween, { trigger: frame, start: "top bottom", end: "center center" }, conditions);
+        linkToScroll(depthTween, { trigger: frame, start: "top bottom", end: "bottom top" }, conditions);
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [leve], revertOnUpdate: true },
+  );
   const conteudo = image ? (
     <SafeImage
       src={image.src}
@@ -125,27 +159,13 @@ function GastronomyPhoto({
       data-testid="gastronomy-photo"
       className="relative aspect-[4/3] overflow-hidden bg-graphite sm:aspect-[4/5] [@media(max-height:500px)]:aspect-[4/3]"
     >
-      {leve ? (
-        <div data-testid="gastronomy-zoom" className="absolute inset-0">
+      <div data-testid="gastronomy-zoom" className={`absolute inset-0 ${leve ? "" : "will-change-transform"}`}>
+        {/* Camada mais alta que a moldura (6% de sobra em cima e embaixo), para o parallax nunca mostrar borda. */}
+        <div data-depth className={`absolute inset-x-0 -top-[6%] h-[112%] ${leve ? "" : "will-change-transform"}`}>
           {conteudo}
         </div>
-      ) : (
-        <ZoomNaRolagem alvo={frameRef}>{conteudo}</ZoomNaRolagem>
-      )}
+      </div>
     </div>
-  );
-}
-
-/* Zoom da foto preso à rolagem: anda do início (a foto encosta na borda de baixo da tela) até o centro dela no meio da tela. */
-function ZoomNaRolagem({ alvo, children }: { alvo: RefObject<HTMLDivElement>; children: ReactNode }) {
-  const { amplitude } = useMotionLevel();
-  const { scrollYProgress } = useScroll({ target: alvo, offset: ["start end", "center center"], layoutEffect: false });
-  const progress = useSmoothScroll(scrollYProgress);
-  const scale = useTransform(progress, [0, 1], [1 + ZOOM * amplitude, 1]);
-  return (
-    <motion.div data-testid="gastronomy-zoom" style={{ scale }} className="absolute inset-0 will-change-transform">
-      {children}
-    </motion.div>
   );
 }
 
@@ -161,7 +181,7 @@ function MenuPreview({ categories }: { categories: MenuCategory[] }) {
               <li key={menuItem.name} className="flex items-baseline justify-between gap-6 py-5">
                 <div>
                   <p className="font-medium text-cream">{menuItem.name}</p>
-                  {menuItem.description && <p className="mt-1 text-sm text-cream/60">{menuItem.description}</p>}
+                  {menuItem.description && <p className="mt-1 text-base text-cream/60">{menuItem.description}</p>}
                 </div>
                 {menuItem.price && <p className="shrink-0 text-gold">{menuItem.price}</p>}
               </li>

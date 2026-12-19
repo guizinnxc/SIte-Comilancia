@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { getOpenStatus } from "../src/lib/openStatus";
-import { frameScale, openSite } from "./helpers";
+import { openSite } from "./helpers";
 
 const hours = { opensAt: "11:00", closesAt: "16:00" };
 // 14:00Z = 11:00 em São Paulo (UTC-3)
@@ -35,18 +35,21 @@ test("Sacramento não é mais carregada nem usada", async ({ page }) => {
   expect(await page.locator(".font-script").count()).toBe(0);
 });
 
-test("movimento reduzido ligado com a página aberta passa a valer na hora", async ({ page }) => {
+test("movimento reduzido ligado com a página aberta não para o vídeo do Hero", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSite(page);
-  // Fim do trecho fixo do Hero: recolhimento completo.
-  await page.evaluate(() => {
-    const hero = document.getElementById("inicio")!;
-    window.scrollTo({ top: hero.offsetTop + hero.offsetHeight - window.innerHeight, behavior: "instant" });
-  });
-  await expect.poll(() => frameScale(page)).toBeCloseTo(0.86, 2);
+  const video = page.getByTestId("hero-video");
+  const tocando = () => video.evaluate((el: HTMLVideoElement) => !el.paused);
+  // Movimento completo: o vídeo do Hero toca.
+  await expect.poll(tocando).toBe(true);
+  // Movimento reduzido ligado com a página aberta: o vídeo segue tocando (roda o tempo todo, decisão do restaurante).
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => frameScale(page)).toBeCloseTo(0.93, 2);
+  await page.waitForTimeout(800);
+  expect(await tocando()).toBe(true);
+  await expect(page.locator("#inicio button")).toHaveCount(0);
+  // Desligado de novo: continua tocando.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect.poll(() => frameScale(page)).toBeCloseTo(0.86, 2);
+  await page.waitForTimeout(800);
+  expect(await tocando()).toBe(true);
 });

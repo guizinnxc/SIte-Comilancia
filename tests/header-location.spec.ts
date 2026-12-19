@@ -98,7 +98,7 @@ test.describe("localização", () => {
 });
 
 test.describe("cabeçalho: custo por quadro", () => {
-  test("vários eventos de rolagem no mesmo quadro geram uma leitura só", async ({ page }) => {
+  test("vários eventos de rolagem no mesmo quadro não geram nenhuma leitura de posição", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSite(page);
     await scrollToSection(page, "historia");
@@ -119,8 +119,60 @@ test.describe("cabeçalho: custo por quadro", () => {
       return total;
     });
 
-    // Uma passada lê cada seção uma vez; 20 passadas leriam dezenas de vezes mais.
-    expect(leituras).toBeGreaterThan(0);
-    expect(leituras).toBeLessThanOrEqual(10);
+    // O cabeçalho não lê posição nenhuma ao rolar: a seção ativa vem de IntersectionObserver.
+    expect(leituras).toBe(0);
+  });
+});
+
+test.describe("alvos e foco", () => {
+  test("links do menu no desktop clicáveis numa faixa de 44 px, sem mexer no fio", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    const alvos = await page.evaluate(() =>
+      [...document.querySelectorAll(".nav-link")].map((link) => {
+        const r = link.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        // A camada invisível estende o clique para 44 px de altura no total.
+        const meio = (r.top + r.bottom) / 2;
+        return {
+          nome: link.textContent,
+          largura: r.width,
+          acima: link.contains(document.elementFromPoint(x, meio - 21)),
+          abaixo: link.contains(document.elementFromPoint(x, meio + 21)),
+        };
+      }),
+    );
+    expect(alvos).toHaveLength(6);
+    for (const alvo of alvos) {
+      expect(alvo, alvo.nome ?? "").toMatchObject({ acima: true, abaixo: true });
+      expect(alvo.largura).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("“Pular para o conteúdo” aparece no primeiro Tab com 44 px de altura", async ({ page }) => {
+    await openSite(page);
+    await page.keyboard.press("Tab");
+    const pular = page.getByRole("link", { name: "Pular para o conteúdo" });
+    await expect(pular).toBeFocused();
+    const caixa = await pular.boundingBox();
+    expect(caixa!.height).toBeGreaterThanOrEqual(44);
+    expect(caixa!.y).toBeGreaterThanOrEqual(0);
+  });
+
+  test("com o foco dentro do mapa, a moldura ganha o anel dourado", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSite(page);
+    await scrollToSection(page, "contato");
+    const mapa = page.locator("#contato iframe");
+    const moldura = page.locator("#contato iframe").locator("xpath=..");
+    await expect(moldura).toHaveCSS("outline-style", "none");
+    await mapa.focus();
+    await expect(moldura).toHaveAttribute("data-map-focus", "true");
+    await expect(moldura).toHaveCSS("outline-style", "solid");
+    await expect(moldura).toHaveCSS("outline-color", "rgb(212, 173, 99)");
+    await expect(moldura).toHaveCSS("outline-width", "2px");
+    // Foco de volta na página: o anel sai.
+    await page.locator("#contato a").last().focus();
+    await expect(moldura).not.toHaveAttribute("data-map-focus", /.*/);
   });
 });

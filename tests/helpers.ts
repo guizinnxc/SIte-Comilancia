@@ -80,12 +80,3 @@ export const scaleOf = (locator: Locator) =>
     return transform === "none" ? 1 : new DOMMatrix(transform).a;
   });
 
-/* Escala atual da moldura do vídeo do Hero. */
-export const frameScale = (page: Page) => scaleOf(page.getByTestId("hero-frame"));
-
-/* Leva a rolagem a uma fração do recolhimento do Hero (0 no topo, 1 no fim do trecho fixo). */
-export const scrollHeroTo = (page: Page, progress: number) =>
-  page.evaluate((share) => {
-    const hero = document.getElementById("inicio")!;
-    window.scrollTo({ top: hero.offsetTop + share * (hero.offsetHeight - window.innerHeight), behavior: "instant" });
-  }, progress);

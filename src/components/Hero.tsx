@@ -1,410 +1,235 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { FocusEvent } from "react";
-import { motion, useMotionValue, useScroll, useTransform } from "framer-motion";
-import type { Variants } from "framer-motion";
-import { images, restaurant } from "../content/site";
-import { heroVideo } from "../content/images";
-import { EASE, riseItem, staggerContainer } from "../lib/motion";
-import { useMediaQuery } from "../lib/useMediaQuery";
-import { useMotionLevel } from "../lib/useMotionLevel";
-import { useSmoothScroll } from "../lib/useSmoothScroll";
-import { useTouchLite } from "../lib/useTouchLite";
-import { useVideoPause } from "../lib/useVideoPause";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { restaurant, routeUrl } from "../content/site";
+import { heroVideo, images } from "../content/images";
+import { srcSetFor } from "../content/imageSizes";
 import { OpenStatusBadge } from "./OpenStatusBadge";
-import { SafeImage } from "./SafeImage";
-import { Button, MaskedLines } from "./ui";
+import { Button } from "./ui";
 
-// Mesmo ponto de quebra md do Tailwind: abaixo dele, a versão para celular.
-const DESKTOP_QUERY = "(min-width: 768px)";
+/*
+ * Hero "A mesa posta": a comida em cor real dentro de uma moldura de canto reto, e o texto e as ações sobre o preto,
+ * ao lado (desktop) ou embaixo (celular). Nada por cima da comida: sem véu, sem degradê, sem vinhete, sem texto.
+ *
+ * Entrada em CSS (index.css, bloco "Hero"), vista ao abrir a página. O HTML nasce visível; é a animação (fill-mode
+ * both) que esconde para revelar. Com movimento reduzido, mesmas durações, só opacidade, sem transform nem clip-path.
+ *   moldura do vídeo ...... 0ms, 700ms, revela de baixo para cima (clip-path)
+ *   título, linha 1 ....... 0ms, 580ms, sobe da máscara (lead)
+ *   título, linha 2 ..... 120ms, 580ms
+ *   "Desde 1991" ........ 200ms, 500ms, fade + 10px
+ *   subtítulo ........... 290ms, 500ms, fade + 8px
+ *   selo ................ 360ms, 500ms, fade + 8px
+ *   endereço ............ 410ms, 500ms, fade + 8px
+ *   botões .............. 470ms, 500ms, fade + 8px  → fim em ~0,97s
+ *   segundo prato (xl) .. 150ms, 700ms, revela de baixo para cima, logo atrás da moldura
+ *
+ * Vídeo: o pôster aparece primeiro (pré-carregado com prioridade alta no index.html). O vídeo toca sozinho, sem som e
+ * em loop, com o Hero à vista; quando tem quadros, o pôster sai em 300ms de opacidade. Só começa a baixar depois do
+ * JavaScript (preload="none"), para não disputar a rede com o código e as fontes; com a economia de dados do aparelho
+ * ligada, nem baixa, e fica o pôster. Não há botão de pausar: o vídeo roda o tempo todo, também com movimento reduzido
+ * (decisão do restaurante). Fora da tela ele para, só para poupar bateria. Sem JavaScript, o Hero aparece inteiro com o pôster.
+ */
 
-// Enquadramento da fotografia de reserva, que é um retrato: mantém os pratos visíveis em cada tela.
-const COVER_POSITION = { desktop: "50% 68%", mobile: "50% 50%" };
+type Enter = "line" | "rise" | "fade" | "reveal";
 
-// Recolhimento ao rolar, com amplitude cheia; o movimento reduzido usa a metade (spec, seção 1).
-const FRAME_SCALE = 0.14;
-const FRAME_RADIUS = 28;
-// No fim do recolhimento a moldura escurece só um pouco: a sobreposição do texto já saiu e o vídeo aparece.
-const FRAME_SHADE = 0.15;
+/* Props de entrada: classe da animação, atraso, distância e a marca que a mantém com movimento reduzido. */
+function enter(kind: Enter, delay: number, distance?: number) {
+  const style = { "--enter-delay": `${delay}ms` } as CSSProperties & Record<string, string>;
+  if (distance !== undefined) style["--enter-distance"] = `${distance}px`;
+  return { className: `hero-enter-${kind}`, style, "data-motion-keep": "" };
+}
 
-// Cantos côncavos cor ink, um em cada canto da moldura: o círculo transparente fica no lado de dentro e o resto do
-// quadrado, na cor do fundo, desenha o arredondamento. Crescem por escala a partir do próprio canto, sem repintar.
-const CORNERS = [
-  { position: "left-0 top-0", origin: "0% 0%", center: "100% 100%" },
-  { position: "right-0 top-0", origin: "100% 0%", center: "0% 100%" },
-  { position: "bottom-0 left-0", origin: "0% 100%", center: "100% 0%" },
-  { position: "bottom-0 right-0", origin: "100% 100%", center: "0% 0%" },
-] as const;
+const LINE_DELAYS = [0, 120];
 
 export function Hero() {
-  const ref = useRef<HTMLElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { level, amplitude } = useMotionLevel();
-  const reduced = level === "reduced";
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  // Toque sem mouse: Hero da altura da tela, sem nada preso à rolagem e sem o zoom de entrada.
-  const lite = useTouchLite();
-  // Só o vídeo da tela atual é carregado; o pôster é o primeiro quadro desse mesmo vídeo.
-  const src = isDesktop ? heroVideo.desktop : heroVideo.mobile;
-  const poster = isDesktop ? heroVideo.posterDesktop : heroVideo.posterMobile;
-  const position = isDesktop ? COVER_POSITION.desktop : COVER_POSITION.mobile;
-
-  // Se o arquivo não carregar, a fotografia de reserva entra no lugar do vídeo.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const failed = failedSrc === src;
-  // O vídeo fica invisível sobre o pôster até começar a tocar de fato: a troca não pisca.
-  const [playingSrc, setPlayingSrc] = useState<string | null>(null);
-  // Reprodução automática recusada pelo navegador (Pouca Energia, economia de dados): fica o pôster, sem botão de
-  // play, e o vídeo começa no primeiro gesto em qualquer lugar da página.
-  const [blocked, setBlocked] = useState(false);
-  // O vídeo já tocou de fato (evento playing): só a partir daí o botão do canto aparece, como "Pausar". As pausas
-  // do próprio site (Hero fora da tela) não o escondem.
-  const [started, setStarted] = useState(false);
-  const [paused, setPaused] = useVideoPause();
-  const showPlay = paused;
-  // Bloqueado pelo navegador, o botão nunca aparece; pausado pela pessoa, ele oferece "Reproduzir".
-  const showToggle = started || paused;
-  // Com o Hero inteiro fora da tela, o vídeo para (bateria no celular) e volta ao reaparecer.
-  // É uma pausa só do site: não muda o botão nem a escolha guardada da pessoa.
-  // Até a primeira resposta do observador (null) não se sabe se o Hero está à vista, então o vídeo não começa:
-  // num link direto para o fim da página ele nem chega a tocar. Sem IntersectionObserver, o Hero conta como visível.
-  const [onScreen, setOnScreen] = useState<boolean | null>(() =>
-    typeof IntersectionObserver === "undefined" ? true : null,
-  );
+  // O vídeo já mostrou quadros: o pôster sai.
+  const [playing, setPlaying] = useState(false);
+  // Hero à vista. Fora da tela o vídeo para (bateria) e volta a tocar quando o Hero reaparece.
+  const [onScreen, setOnScreen] = useState(false);
 
   useEffect(() => {
-    const section = ref.current;
-    if (!section || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      const latest = entries[entries.length - 1];
-      if (latest) setOnScreen(latest.isIntersecting);
+    const frame = frameRef.current;
+    if (!frame) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setOnScreen(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setOnScreen(entry.isIntersecting);
     });
-    observer.observe(section);
+    observer.observe(frame);
     return () => observer.disconnect();
   }, []);
+
+  // Escolha do restaurante: o vídeo toca sempre que o Hero está à vista, sem botão e também com movimento reduzido.
+  const shouldPlay = onScreen;
 
   const play = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.play().then(
-      () => setBlocked(false),
-      // AbortError é só uma reprodução interrompida (pausa ou troca de arquivo), não um bloqueio.
-      (error: unknown) => {
-        if (!(error instanceof Error && error.name === "AbortError")) setBlocked(true);
-      },
-    );
+    // O React não escreve o atributo muted no HTML: a propriedade garante a reprodução automática sem som.
+    video.muted = true;
+    video.play().catch(() => {
+      // Reprodução recusada (economia de energia, política do navegador): fica o pôster.
+    });
   }, []);
 
   useEffect(() => {
-    if (failed) return;
-    if (paused || !onScreen) videoRef.current?.pause();
-    else play();
-  }, [paused, onScreen, src, failed, play]);
-
-  // Bloqueio: o primeiro toque, clique, tecla ou rolagem conta como gesto e libera o play() (inclusive no iOS).
-  useEffect(() => {
-    if (!blocked) return;
-    const inputs = ["touchstart", "pointerdown", "keydown", "scroll"] as const;
-    const retry = () => {
-      remove();
-      if (!paused && onScreen !== false) play();
-    };
-    const remove = () => inputs.forEach((type) => window.removeEventListener(type, retry));
-    inputs.forEach((type) => window.addEventListener(type, retry, { once: true, passive: true }));
-    return remove;
-  }, [blocked, paused, onScreen, play]);
-
-  const toggleVideo = () => {
-    if (showPlay) {
-      setPaused(false);
-      play();
-    } else {
-      setPaused(true);
+    const video = videoRef.current;
+    if (!video) return;
+    if (!shouldPlay) {
+      video.pause();
+      return;
     }
-  };
+    // Modo de economia de dados ligado no aparelho: fica o pôster, e os 2 MB do vídeo nem são baixados.
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (connection?.saveData) return;
+    // Com preload="none", é o play() que começa o download; ele toca assim que houver quadros.
+    play();
+  }, [shouldPlay, play]);
 
-  // A seção é mais alta que a tela e o conteúdo fica preso: o progresso vai de 0 a 1 enquanto ele está fixo.
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  // A roda do mouse rola em degraus de ~100 px (o Chrome sem animações do sistema nem os suaviza): a mola faz
-  // o recolhimento deslizar entre eles, sem passar do ponto. Tudo o que acompanha a rolagem deriva dela.
-  // Em telas de toque o próprio progresso vem de volta, sem mola: a rolagem nativa já é contínua.
-  const scrolled = useSmoothScroll(scrollYProgress);
-  // No toque o progresso fica parado em 0: nenhuma transformação acompanha a rolagem.
-  const still = useMotionValue(0);
-  const progress = lite ? still : scrolled;
-  const smoothed = !lite && progress !== scrollYProgress;
-  // A mola nasce em 0. Ao recarregar com o Hero já rolado, ela salta uma vez, ao montar, direto para a posição real:
-  // sem isso a moldura partiria do tamanho cheio e deslizaria até o ponto certo. Depois disso, a suavização é normal.
-  // O useScroll só mede um quadro depois, então o progresso é calculado aqui mesmo (do início da seção na borda de
-  // cima até o fim dela na borda de baixo, como no offset dele).
-  // O curso é medido pela altura do quadro fixo (100svh), e não pela da janela: no celular, com a barra do
-  // navegador recolhida, as duas diferem. Navegadores que restauram a rolagem depois de montar (Firefox, Safari)
-  // recebem o mesmo salto quando a página termina de carregar, se a pessoa ainda não mexeu em nada.
-  useLayoutEffect(() => {
-    const section = ref.current;
-    // Sem mola não há o que semear: o progresso já é a rolagem real.
-    if (!section || !smoothed) return;
-    const seed = () => {
-      const sticky = section.firstElementChild as HTMLElement | null;
-      const span = section.offsetHeight - (sticky?.offsetHeight ?? window.innerHeight);
-      const top = section.getBoundingClientRect().top + window.scrollY;
-      if (span > 0) progress.jump(Math.min(1, Math.max(0, (window.scrollY - top) / span)));
-    };
-    seed();
-    if (document.readyState === "complete") return;
-    let touched = false;
-    const touch = () => {
-      touched = true;
-    };
-    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    const onLoad = () => requestAnimationFrame(() => !touched && seed());
-    inputs.forEach((type) => window.addEventListener(type, touch, { passive: true, once: true }));
-    window.addEventListener("load", onLoad, { once: true });
-    return () => {
-      inputs.forEach((type) => window.removeEventListener(type, touch));
-      window.removeEventListener("load", onLoad);
-    };
-  }, [progress, smoothed]);
-  const frameScale = useTransform(progress, [0, 1], [1, 1 - FRAME_SCALE * amplitude]);
-  const cornerScale = useTransform(progress, [0, 1], [0, amplitude]);
-  const frameShade = useTransform(progress, [0, 1], [0, FRAME_SHADE]);
-  const copyY = useTransform(progress, [0, 1], ["0%", `${-24 * amplitude}%`]);
-  const copyOpacity = useTransform(progress, [0, 0.6], [1, 0]);
-
-  // Teclado: o texto some com a rolagem, então quem chega a ele pelo Tab (inclusive voltando com Shift+Tab)
-  // é levado de volta ao topo do Hero, onde o texto aparece inteiro.
-  const showCopy = (event: FocusEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
-    // No quadro seguinte, para não ser interrompida pela rolagem que o próprio navegador faz ao focar.
-    requestAnimationFrame(() => {
-      const section = ref.current;
-      if (!section) return;
-      const top = section.getBoundingClientRect().top + window.scrollY;
-      if (window.scrollY > top) window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
-    });
-  };
-
-  // Entradas: com movimento reduzido, viram um fade curto, sem deslocamento.
-  const fadeItem: Variants = {
-    hidden: { opacity: 0 },
-    show: { opacity: 1, transition: { duration: reduced ? 0.4 : 1.1, ease: EASE } },
-  };
-  const riseOrFade = reduced ? fadeItem : riseItem;
+  const enterFrame = enter("reveal", 0);
+  const enterSecond = enter("reveal", 150);
+  const enterYear = enter("rise", 200, 10);
+  const enterSubtitle = enter("rise", 290, 8);
+  const enterBadge = enter("rise", 360, 8);
+  const enterAddress = enter("rise", 410, 8);
+  const enterActions = enter("rise", 470, 8);
 
   return (
-    <section
-      id="inicio"
-      ref={ref}
-      data-testid="hero"
-      className={`relative bg-ink text-cream ${lite ? "h-[100svh]" : "h-[170svh]"}`}
-    >
-      <div className={`${lite ? "relative" : "sticky top-0"} flex h-[100svh] items-center justify-center`}>
+    <section id="inicio" data-testid="hero" data-local="hero" className="relative overflow-hidden bg-ink text-cream">
+      {/*
+       * Altura mínima da tela, com o cabeçalho fixo (4.5rem no celular, 5.5rem a partir de md) considerado no recuo
+       * de cima. Celular: vídeo em cima, de ponta a ponta; texto embaixo. A partir de md: duas colunas.
+       * Celular deitado: texto e vídeo lado a lado (.hero-grid, em index.css).
+       */}
+      <div className="hero-grid mx-auto grid min-h-[100svh] max-w-7xl grid-cols-1 content-start px-6 pb-10 pt-[4.5rem] md:grid-cols-12 md:content-center md:items-center md:gap-x-10 md:px-10 md:pb-16 md:pt-[5.5rem] lg:gap-x-6 lg:px-12">
         {/*
-         * Moldura do vídeo: ao rolar, encolhe, arredonda os cantos e escurece enquanto a próxima seção sobe.
-         * A mola muda esses valores a cada quadro, então cada camada que muda (moldura, conteúdo, sobreposição, sombra e
-         * texto) tem a sua (will-change) e muda só por transform/opacity: o vídeo e os degradês não são repintados.
-         * Exceção de propósito: o invólucro do indicador de rolagem também muda de opacidade, mas sem will-change
-         * (a medida da Task 3 não mostrou ganho em promovê-lo a camada).
-         * Os cantos arredondados são quatro quadradinhos cor ink que crescem por escala: nada na moldura é repintado.
+         * "A mesa posta": a moldura do vídeo e, a partir de xl, um segundo prato (foto real) à esquerda dela, sem
+         * encostar nem cobrir a comida. A moldura nunca passa da sua faixa da grade (max-w-full): no tablet em pé a
+         * faixa é mais estreita que 9/16 da altura, e aí o vídeo fica um pouco mais alto que 9/16 em vez de invadir o texto. A partir de xl o container tem largura fixa (80rem), então a largura do prato é
+         * 62% da moldura, limitada ao que sobra entre a moldura e o subtítulo (610px menos a moldura). Atrás das duas, uma luz dourada bem fraca sobre o preto (a partir de md).
          */}
-        <motion.div
-          data-testid="hero-frame"
-          style={lite ? undefined : { scale: frameScale }}
-          className="absolute inset-0 overflow-hidden bg-ink will-change-transform"
-        >
-          <motion.div
-            initial={reduced || lite ? false : { scale: 1.12 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 2.6, ease: EASE }}
-            className="absolute inset-0 will-change-transform"
-          >
-            {failed ? (
-              <SafeImage
-                src={images.hero.src}
-                alt={images.hero.alt}
-                loading="eager"
-                sizes="100vw"
-                objectPosition={position}
-                className="h-full w-full"
-              />
-            ) : (
-              <>
-                {/* Pôster como fundo: pré-carregado no index.html, aparece já no primeiro quadro. */}
-                <img
-                  key={poster}
-                  src={poster}
-                  alt=""
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                {/* Vídeo institucional em loop, sem áudio e sem controles; toca também com movimento reduzido. */}
-                <video
-                  ref={videoRef}
-                  key={src}
-                  src={src}
-                  poster={poster}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="auto"
-                  aria-hidden="true"
-                  tabIndex={-1}
-                  onPlaying={() => {
-                    setPlayingSrc(src);
-                    setStarted(true);
-                    setBlocked(false);
-                  }}
-                  onError={() => setFailedSrc(src)}
-                  className={`hero-video absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-editorial ${
-                    playingSrc === src ? "opacity-100" : "opacity-0"
-                  }`}
-                />
-              </>
-            )}
-          </motion.div>
-
-          {/*
-           * Sobreposição escura: legibilidade sem apagar a cena; mais intensa nas bordas e na parte inferior.
-           * Ela existe por causa do texto, então sai junto com ele ao rolar, e o vídeo clareia dentro da moldura.
-           */}
-          <motion.div style={{ opacity: copyOpacity }} className="pointer-events-none absolute inset-0 will-change-[opacity]">
-            <div data-hero-overlay className="absolute inset-0 bg-ink/55" />
-            <div data-hero-overlay className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-ink/40" />
-            <div
-              data-hero-overlay
-              className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_35%,_rgba(8,8,8,0.6)_100%)]"
-            />
-          </motion.div>
-          {/* No celular, o vídeo traz o @ do Instagram no terço superior: uma faixa mais escura o deixa discreto. */}
-          <div className="pointer-events-none absolute inset-x-0 top-[14%] h-[30%] bg-gradient-to-b from-transparent via-ink/60 to-transparent md:hidden" />
-          <div className="film-grain absolute inset-0" />
-          <motion.div
-            data-testid="hero-shade"
-            style={{ opacity: frameShade }}
-            className="pointer-events-none absolute inset-0 bg-ink will-change-[opacity]"
-          />
-          {CORNERS.map(({ position, origin, center }) => (
-            <motion.div
-              key={origin}
-              aria-hidden="true"
-              data-testid="hero-corner"
-              style={{
-                scale: cornerScale,
-                transformOrigin: origin,
-                width: FRAME_RADIUS,
-                height: FRAME_RADIUS,
-                background: `radial-gradient(circle at ${center}, transparent ${FRAME_RADIUS - 0.5}px, #080808 ${FRAME_RADIUS}px)`,
-              }}
-              className={`pointer-events-none absolute ${position} will-change-transform`}
-            />
-          ))}
-        </motion.div>
-
-        {/*
-         * Transição para a próxima seção: linha dourada que se estende e um indicador de rolagem.
-         * Em telas baixas (celular deitado) não sobra espaço abaixo do selo, então o indicador sai.
-         */}
-        <motion.div
-          style={{ opacity: copyOpacity }}
-          className="pointer-events-none absolute bottom-0 left-0 right-0 [@media(max-height:500px)]:hidden"
-        >
-          <motion.div
+        <div className="hero-media relative isolate -mx-6 md:order-2 md:col-span-5 md:col-start-8 md:mx-0 md:max-w-full md:justify-self-end">
+          <div
             aria-hidden="true"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.8, duration: 1 }}
-            className="flex flex-col items-center gap-3 pb-6"
+            data-testid="hero-glow"
+            className="pointer-events-none absolute -inset-1/2 -z-10 hidden bg-[radial-gradient(closest-side,rgba(212,173,99,0.10),transparent)] md:block"
+          />
+          <figure
+            data-testid="hero-second-dish"
+            {...enterSecond}
+            className={`absolute bottom-0 right-[calc(100%+1.25rem)] m-0 hidden aspect-[5/6] w-[min(62%,calc(610px-100%))] overflow-hidden border border-gold/25 bg-graphite xl:block ${enterSecond.className}`}
           >
-            <span data-testid="scroll-indicator" className="relative block h-12 w-px overflow-hidden bg-cream/20">
-              <motion.span
-                className="absolute inset-x-0 top-0 block h-1/2 bg-gold"
-                animate={reduced ? undefined : { y: ["-100%", "200%"] }}
-                transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-              />
-            </span>
-          </motion.div>
-        </motion.div>
-
-        <motion.div
-          onFocus={showCopy}
-          style={{ y: copyY, opacity: copyOpacity }}
-          className="relative mx-auto w-full max-w-5xl px-6 pb-20 pt-24 text-center will-change-[transform,opacity] md:px-10"
-        >
-          <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            <motion.p
-              variants={fadeItem}
-              className="text-[11px] font-medium uppercase tracking-eyebrow text-gold md:text-xs"
-            >
-              Restaurante Comilância
-            </motion.p>
-
-            <motion.p variants={fadeItem} className="mt-3 font-serif text-2xl italic text-champagne md:text-3xl">
-              Desde {restaurant.foundedYear}
-            </motion.p>
-
-            <MaskedLines
-              as="h1"
-              trigger="mount"
-              lines={restaurant.taglineLines}
-              delay={0.45}
-              className="mt-[clamp(1rem,3svh,1.5rem)] font-serif text-[clamp(2.6rem,7.5svh,3.2rem)] font-medium leading-[0.98] sm:text-[min(4.5rem,10svh)] md:text-[min(6rem,11svh)] lg:text-[min(6.5rem,11.5svh)]"
+            <img
+              src={images.japanese.src}
+              srcSet={srcSetFor(images.japanese.src)}
+              // Só aparece a partir de xl, com no máximo ~265 px de largura.
+              sizes="265px"
+              alt={images.japanese.alt}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
             />
-
-            <motion.p
-              variants={fadeItem}
-              className="mx-auto mt-[clamp(1.25rem,4svh,2rem)] max-w-xl text-base leading-relaxed text-cream/85 md:text-lg"
-            >
-              Tradição, sabor e momentos especiais no coração de Miguel Pereira.
-            </motion.p>
-
-            <motion.div
-              variants={riseOrFade}
-              className="mt-[clamp(1.5rem,6svh,3rem)] flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4"
-            >
-              <Button href="#gastronomia" variant="gold" showArrow>
-                Conheça nossa gastronomia
-              </Button>
-              <Button href="#contato" variant="outline" className="text-cream">
-                Como chegar
-              </Button>
-            </motion.div>
-
-            <motion.div variants={riseOrFade} className="mt-[clamp(1.25rem,5svh,2.5rem)]">
-              <OpenStatusBadge />
-            </motion.div>
-          </motion.div>
-        </motion.div>
-
-        {/* Pausar/reproduzir (WCAG 2.2.2): o vídeo anda sozinho, então a pessoa precisa poder pará-lo. */}
-        {!failed && showToggle && (
-          <button
-            type="button"
-            data-testid="video-toggle"
-            aria-label={showPlay ? "Reproduzir vídeo" : "Pausar vídeo"}
-            onClick={toggleVideo}
-            className="absolute bottom-5 right-5 flex h-11 w-11 items-center justify-center rounded-full border border-cream/30 bg-ink/40 text-cream transition-colors duration-500 ease-editorial hover:border-gold hover:text-gold md:bottom-8 md:right-8"
+          </figure>
+          {/* Moldura do vídeo: canto reto, fio dourado a 15%, nada por cima da comida. */}
+          <div
+            ref={frameRef}
+            data-testid="hero-frame"
+            {...enterFrame}
+            className={`hero-frame relative h-[clamp(44svh,calc(100svh-31rem),52svh)] overflow-hidden border-y border-gold/15 bg-graphite md:aspect-[9/16] md:h-[min(62svh,560px)] md:max-w-full md:border lg:h-[min(78svh,760px)] ${enterFrame.className}`}
           >
-            {showPlay ? <PlayGlyph /> : <PauseGlyph />}
-          </button>
-        )}
+            <div role="img" aria-label={heroVideo.alt} className="absolute inset-0">
+              <video
+                ref={videoRef}
+                data-testid="hero-video"
+                aria-hidden="true"
+                tabIndex={-1}
+                muted
+                loop
+                playsInline
+                // O download só começa com o play(), depois do JavaScript: não disputa a rede com o código e as fontes.
+                preload="none"
+                poster={heroVideo.poster}
+                onPlaying={() => setPlaying(true)}
+                className="absolute inset-0 h-full w-full object-cover object-[50%_68%] md:object-center"
+              >
+                <source src={heroVideo.webm} type='video/webm; codecs="av01.0.08M.08"' />
+                <source src={heroVideo.mp4} type="video/mp4" />
+              </video>
+              {/* Pôster por cima até o vídeo ter quadros: é o que pinta primeiro (LCP), e sai em 300ms. */}
+              <img
+                src={heroVideo.poster}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                data-testid="hero-poster"
+                data-motion-keep
+                {...{ fetchpriority: "high" }}
+                className={`hero-poster absolute inset-0 h-full w-full object-cover object-[50%_68%] md:object-center ${
+                  playing ? "opacity-0" : "opacity-100"
+                }`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Coluna de texto: sobre o preto, alinhada à esquerda. */}
+        <div data-hero-copy className="hero-copy pt-6 md:order-1 md:col-span-7 md:pt-0 lg:col-span-6">
+          <p {...enterYear} className={`font-serif text-2xl italic text-champagne md:text-3xl ${enterYear.className}`}>
+            Desde {restaurant.foundedYear}
+          </p>
+
+          {/* Título por máscara: cada linha numa faixa que corta o excesso (data-mask); a de dentro sobe na entrada. */}
+          <h1 className="mt-2 font-serif text-[clamp(2.6rem,min(7.5svh,12.4vw),3.2rem)] font-medium leading-[0.98] md:mt-3 md:text-[min(3.4rem,6.4vw)] lg:text-[min(5rem,5.6vw,11svh)]">
+            {restaurant.taglineLines.map((line, index) => {
+              const lineEnter = enter("line", LINE_DELAYS[index] ?? index * 120);
+              return (
+                <span key={index}>
+                  {index > 0 && " "}
+                  <span data-mask className="block overflow-hidden pb-[0.12em] -mb-[0.12em]">
+                    <span data-mask-line {...lineEnter} className={`block ${lineEnter.className}`}>
+                      {line}
+                    </span>
+                  </span>
+                </span>
+              );
+            })}
+          </h1>
+
+          <p
+            {...enterSubtitle}
+            className={`mt-3 max-w-3xl text-base leading-relaxed text-cream/90 md:mt-5 md:text-lg ${enterSubtitle.className}`}
+          >
+            {restaurant.heroSubtitle}
+          </p>
+
+          <div {...enterBadge} className={`mt-4 md:mt-7 ${enterBadge.className}`}>
+            <OpenStatusBadge />
+          </div>
+
+          <p
+            data-testid="hero-address"
+            {...enterAddress}
+            className={`mt-2 text-base leading-snug text-cream/85 md:mt-3 ${enterAddress.className}`}
+          >
+            {restaurant.address.full}
+          </p>
+
+          <div
+            {...enterActions}
+            className={`mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap md:mt-8 ${enterActions.className}`}
+          >
+            <Button href={routeUrl} external showArrow variant="gold" className="w-full justify-center sm:w-auto">
+              Como chegar
+            </Button>
+            <Button href={restaurant.menuUrl} external variant="outline" className="w-full justify-center sm:w-auto">
+              Cardápio japonês
+            </Button>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-function PauseGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-      <rect x="6" y="5" width="4" height="14" rx="1" />
-      <rect x="14" y="5" width="4" height="14" rx="1" />
-    </svg>
-  );
-}
-
-function PlayGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
-    </svg>
-  );
-}

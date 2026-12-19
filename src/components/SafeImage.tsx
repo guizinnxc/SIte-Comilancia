@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { srcSetFor } from "../content/imageSizes";
 
 interface SafeImageProps {
   src: string;
@@ -13,6 +14,8 @@ interface SafeImageProps {
 /*
  * Imagem com fallback. Se o arquivo ainda não existir em public/images,
  * exibe um quadro neutro no lugar, sem quebrar o layout.
+ * Com versões menores geradas (scripts/gerar-tamanhos.mjs), o srcset deixa o navegador escolher a largura certa
+ * pelo sizes; o original entra como a maior.
  */
 export function SafeImage({
   src,
@@ -37,6 +40,7 @@ export function SafeImage({
           alt={alt}
           loading={loading}
           decoding="async"
+          srcSet={srcSetFor(src)}
           sizes={sizes}
           onError={() => setFailed(true)}
           style={objectPosition ? { objectPosition } : undefined}

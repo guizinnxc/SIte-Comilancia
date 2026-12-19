@@ -1,15 +1,6 @@
 import { useEffect, useRef } from "react";
-import {
-  motion,
-  useInView,
-  useMotionValue,
-  useScroll,
-  useTransform,
-  wrap,
-} from "framer-motion";
 import { restaurant } from "../content/site";
-import { useSmoothScroll } from "../lib/useSmoothScroll";
-import { useMotionLevel } from "../lib/useMotionLevel";
+import { MOTION_CONDITIONS, ScrollTrigger, gsap, linkToScroll, useGSAP, type MotionConditions } from "../lib/motion";
 import { useTouchLite } from "../lib/useTouchLite";
 
 const TERMOS = ["Buffet a quilo", "Culinária japonesa", "Sobremesas", `Desde ${restaurant.foundedYear}`, "Miguel Pereira"];
@@ -40,15 +31,15 @@ function Frase() {
 /*
  * Letreiro entre o Hero e a História: faixa baixa, com letras miúdas em caixa-alta. Anda sozinho, devagar, e acelera
  * (ou inverte) com a velocidade da rolagem. Com movimento reduzido nunca anda parado: o deslocamento só acompanha a
- * rolagem, a 0,3 px por px rolado, e desliza entre os degraus da roda do mouse com a mola dos efeitos de rolagem.
+ * rolagem, a 0,3 px por px rolado, e desliza entre os degraus da roda do mouse com o scrub suavizado.
  * O trilho tem dois grupos iguais, e o primeiro desliza até onde o segundo começa; aí volta ao zero sem emenda.
+ * Tudo em GSAP: o laço do modo completo roda no ticker do GSAP, e só com a faixa na tela.
  */
 export function Marquee() {
-  const { level } = useMotionLevel();
-  const reduced = level === "reduced";
   // No toque (modo leve) o letreiro anda no ritmo base, sem ler a rolagem; com movimento reduzido, fica parado.
   const leve = useTouchLite();
   const faixa = useRef<HTMLElement>(null);
+  const trilho = useRef<HTMLDivElement>(null);
   const primeiroGrupo = useRef<HTMLDivElement>(null);
 
   // Largura do primeiro grupo, em px: é o curso do trilho. Muda quando a fonte termina de carregar e quando a tela
@@ -64,58 +55,88 @@ export function Marquee() {
     return () => observador.disconnect();
   }, []);
 
-  // Modo completo: posição própria do trilho, em px, sempre entre -largura e 0.
-  const posicao = useMotionValue(0);
-  const direcao = useRef(-1);
-  // A velocidade da rolagem só é lida dentro do laço de quadros abaixo: fora dele (faixa fora da tela ou movimento
-  // reduzido), nada a acompanha.
-  const { scrollY } = useScroll();
-  // O laço de quadros só existe com a faixa na tela e com movimento completo: fora disso, nada roda à toa.
-  const visivel = useInView(faixa);
-  const anda = visivel && !reduced;
+  // Última posição do trilho, em px: ao trocar de modo com a faixa à vista, o novo modo continua dela, sem salto.
+  const ultimoX = useRef(0);
 
-  useEffect(() => {
-    if (!anda) return;
-    let quadro = 0;
-    let anterior: number | null = null;
-    // Velocidade da rolagem amortecida, para o impulso subir e cair sem trancos.
-    let atual = 0;
-    const passo = (agora: number) => {
-      // Limite de 40 ms por quadro: ao voltar de uma aba escondida, o letreiro não dá um salto.
-      const delta = anterior === null ? 0 : Math.min(agora - anterior, 40);
-      anterior = agora;
-      if (!leve) atual += (scrollY.getVelocity() - atual) * Math.min(1, delta / 60);
-      if (atual > 20) direcao.current = -1;
-      else if (atual < -20) direcao.current = 1;
-      // Em repouso anda no ritmo base; a 375 px/s de rolagem chega a 2,5x.
-      const impulso = 1 + Math.min(Math.abs(atual) / 250, 1.5);
-      const proximo = posicao.get() + direcao.current * PX_POR_SEGUNDO * impulso * (delta / 1000);
-      // Sem a primeira medida do grupo ainda não há curso: o trilho espera onde está.
-      if (largura.current > 0) posicao.set(wrap(-largura.current, 0, proximo));
-      quadro = requestAnimationFrame(passo);
-    };
-    quadro = requestAnimationFrame(passo);
-    return () => cancelAnimationFrame(quadro);
-  }, [anda, leve, posicao, scrollY]);
+  useGSAP(
+    () => {
+      const secao = faixa.current;
+      const track = trilho.current;
+      if (!secao || !track) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (context) => {
+        const conditions = context.conditions as MotionConditions;
+        const setX = gsap.quickSetter(track, "x", "px");
 
-  // Modo reduzido: deslocamento preso ao progresso de rolagem da faixa, suavizado pela mola única dos efeitos de
-  // rolagem (a roda do mouse rola aos saltos; o trilho desliza entre eles). Enquanto a faixa atravessa a tela, a
-  // rolagem percorre a altura da janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho).
-  const { scrollYProgress } = useScroll({ target: faixa, offset: ["start end", "end start"] });
-  const progressoSuave = useSmoothScroll(scrollYProgress);
-  const xRolagem = useTransform(
-    progressoSuave,
-    (progresso) => -progresso * (window.innerHeight + (faixa.current?.offsetHeight ?? 0)) * PX_POR_PX_ROLADO,
+        if (conditions.reduced) {
+          if (leve) return;
+          // Deslocamento preso à rolagem da faixa: enquanto ela atravessa a tela, a rolagem percorre a altura da
+          // janela mais a da faixa, e o trilho anda uma fração fixa disso (em px, não em % do trilho).
+          const rolagem = gsap.fromTo(
+            track,
+            { x: 0 },
+            {
+              x: () => -(window.innerHeight + secao.offsetHeight) * PX_POR_PX_ROLADO,
+              ease: "none",
+              force3D: true,
+              onUpdate: () => {
+                ultimoX.current = Number(gsap.getProperty(track, "x"));
+              },
+            },
+          );
+          linkToScroll(rolagem, { trigger: secao, start: "top bottom", end: "bottom top" }, conditions, {
+            invalidateOnRefresh: true,
+          });
+          return;
+        }
+
+        // Modo completo: posição própria do trilho, em px, sempre entre -largura e 0. Ao sair do movimento reduzido
+        // com a faixa à vista, continua de onde a rolagem o deixou.
+        const dentro = (x: number) => (largura.current > 0 ? gsap.utils.wrap(-largura.current, 0, x) : x);
+        let posicao = dentro(ultimoX.current);
+        setX(posicao);
+        let direcao = -1;
+        // Velocidade da rolagem amortecida, para o impulso subir e cair sem trancos.
+        let atual = 0;
+        const pagina = leve ? null : ScrollTrigger.create({ start: 0, end: "max" });
+
+        const passo = (_tempo: number, deltaMs: number) => {
+          // Limite de 40 ms por quadro: ao voltar de uma aba escondida, o letreiro não dá um salto.
+          const delta = Math.min(deltaMs, 40);
+          if (pagina) atual += (pagina.getVelocity() - atual) * Math.min(1, delta / 60);
+          if (atual > 20) direcao = -1;
+          else if (atual < -20) direcao = 1;
+          // Em repouso anda no ritmo base; a 375 px/s de rolagem chega a 2,5x.
+          const impulso = 1 + Math.min(Math.abs(atual) / 250, 1.5);
+          // Sem a primeira medida do grupo ainda não há curso: o trilho espera onde está.
+          if (largura.current > 0) {
+            posicao = dentro(posicao + direcao * PX_POR_SEGUNDO * impulso * (delta / 1000));
+            setX(posicao);
+            ultimoX.current = posicao;
+          }
+        };
+
+        // O laço só roda com a faixa na tela: fora dela, nada roda à toa.
+        let rodando = false;
+        const ligar = (ligado: boolean) => {
+          if (ligado === rodando) return;
+          rodando = ligado;
+          if (ligado) gsap.ticker.add(passo);
+          else gsap.ticker.remove(passo);
+        };
+        const visivel = ScrollTrigger.create({
+          trigger: secao,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => ligar(self.isActive),
+        });
+        ligar(visivel.isActive);
+        return () => ligar(false);
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [leve], revertOnUpdate: true },
   );
-
-  // Ao sair do movimento reduzido com a faixa à vista, o trilho continua de onde a rolagem o deixou, sem salto.
-  const eraReduzido = useRef(reduced);
-  useEffect(() => {
-    if (eraReduzido.current && !reduced && largura.current > 0) {
-      posicao.set(wrap(-largura.current, 0, xRolagem.get()));
-    }
-    eraReduzido.current = reduced;
-  }, [reduced, posicao, xRolagem]);
 
   return (
     <section
@@ -124,9 +145,9 @@ export function Marquee() {
       data-testid="marquee"
       className="overflow-hidden border-y border-cream/10 bg-ink py-4 md:py-5"
     >
-      <motion.div
+      <div
+        ref={trilho}
         data-testid="marquee-track"
-        style={{ x: reduced ? (leve ? 0 : xRolagem) : posicao }}
         className="flex w-max whitespace-nowrap font-sans text-[11px] font-medium uppercase leading-none tracking-[0.32em] text-cream/60 will-change-transform md:text-xs md:leading-none"
       >
         {[0, 1].map((grupo) => (
@@ -141,7 +162,7 @@ export function Marquee() {
             ))}
           </div>
         ))}
-      </motion.div>
+      </div>
     </section>
   );
 }

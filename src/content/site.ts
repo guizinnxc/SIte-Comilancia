@@ -18,6 +18,8 @@ export const restaurant = {
   tagline: "Da nossa família para a sua.",
   // A mesma frase em duas linhas, como no título do Hero.
   taglineLines: ["Da nossa família", "para a sua."],
+  // Subtítulo do Hero, logo abaixo do título.
+  heroSubtitle: "Buffet a quilo e cozinha japonesa, no centro de Miguel Pereira.",
   siteUrl: "https://www.comilancia.com/",
   instagramUrl: "https://www.instagram.com/restaurantecomilancia/",
   instagramHandle: "@restaurantecomilancia",
@@ -65,7 +67,7 @@ export const navigation: NavItem[] = [
 export const gastronomy: GastronomyItem[] = [
   {
     id: "buffet",
-    eyebrow: "À quilo",
+    eyebrow: "A quilo",
     title: "Buffet e culinária brasileira",
     description: "Buffet a quilo, com o sabor da cozinha brasileira de todos os dias.",
     image: images.buffet,

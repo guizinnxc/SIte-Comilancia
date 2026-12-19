@@ -4,7 +4,7 @@ import { useMediaQuery } from "./useMediaQuery";
 export const TOUCH_LITE_QUERY = "(hover: none) and (pointer: coarse)";
 
 /**
- * Modo leve do toque: com ele, os efeitos presos à rolagem (recolhimento do Hero, cortina, zoom, parallax,
+ * Modo leve do toque: com ele, os efeitos presos à rolagem (mergulho do Hero, cortina, zoom, parallax,
  * aceleração do letreiro) ficam desligados e o conteúdo fica estático e sempre visível. As entradas curtas
  * continuam. O desktop (mouse ou trackpad) não muda.
  */

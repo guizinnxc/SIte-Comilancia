@@ -2,11 +2,13 @@
 
 As imagens ficam em `public/images`, uma pasta por seção. O mapeamento de cada arquivo está em
 `src/content/images.ts`: para trocar uma foto, troque o arquivo na pasta e ajuste o caminho nesse arquivo.
+Depois, rode `node scripts/gerar-tamanhos.mjs`: ele recria as versões de 480 e 800 px numa subpasta `tamanhos/` dentro da pasta de cada foto
+(não edite essa pasta à mão) e a lista `src/content/imageSizes.ts`.
 
 | Pasta | Uso no site | Arquivos |
 | --- | --- | --- |
 | `logo/` | Logotipo oficial (cabeçalho e rodapé) | `comilancia-logo.webp` (fundo transparente) |
-| `hero/` | Fotografia de abertura | `cozido-carne-legumes.webp` |
+| `hero/` | Antiga fotografia de abertura | A abertura agora é um vídeo (`public/videos/hero-retrato.*`, mapeado em `heroVideo` em `src/content/images.ts`). `cozido-carne-legumes.webp`, a foto de abertura de antes, ficou sem uso no site; a `og-cover.jpg` ainda é um recorte dela |
 | `historia/` | Seção "Nossa História" | `cozinha-ovos-torta.webp` |
 | `buffet/` | Gastronomia (buffet) e galeria | `batata-palha-camarao.webp`, `batatas-recheadas-camarao.webp`, `entradas-mezze.webp` |
 | `japonesa/` | Gastronomia (japonesa) e galeria | `sushi-prato-da-casa.webp`, `sushi-sake.webp` |

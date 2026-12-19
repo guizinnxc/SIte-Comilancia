@@ -10,8 +10,13 @@ import { Marquee } from "./components/Marquee";
 import { MobileActionBar } from "./components/MobileActionBar";
 import { Reviews } from "./components/Reviews";
 import { Story } from "./components/Story";
+import { markLayoutMeasured } from "./lib/motion";
 
 export default function App() {
+  // Os efeitos da página são criados nos componentes filhos, que montam antes deste: aqui todos já mediram as
+  // posições, e a altura da página vira a referência para saber se o carregamento mudou alguma coisa.
+  useEffect(() => markLayoutMeasured(), []);
+
   // O site é montado depois que o navegador tenta ir à âncora do endereço, então um link direto é resolvido aqui.
   // As fontes da web mudam a altura das seções acima do destino, por isso o ajuste é refeito quando elas chegam.
   useEffect(() => {
